@@ -45,4 +45,4 @@ void MySQLHealthChecker::set_timeout_ms(int timeout_ms)
     m_timeout_ms = timeout_ms;
 }
 
-} // namespace dcp
+}  // namespace dcp

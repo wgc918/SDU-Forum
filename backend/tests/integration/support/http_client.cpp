@@ -42,7 +42,7 @@ bool body_complete(const std::string& raw)
     if (header_end == std::string::npos)
         return false;
 
-    const std::string head = raw.substr(0, header_end);
+    const std::string head   = raw.substr(0, header_end);
     int               status = 0;
     {
         std::istringstream status_stream(head);
@@ -93,9 +93,9 @@ std::string decode_chunked(const std::string& raw)
 
         const std::string size_line = raw.substr(pos, line_end - pos);
         const size_t      ext_pos   = size_line.find(';');
-        const std::string hex       = trim(ext_pos == std::string::npos ? size_line
-                                                                        : size_line.substr(0, ext_pos));
-        size_t            chunk_size = 0;
+        const std::string hex =
+            trim(ext_pos == std::string::npos ? size_line : size_line.substr(0, ext_pos));
+        size_t chunk_size = 0;
         try
         {
             chunk_size = std::stoul(hex, nullptr, 16);
@@ -119,9 +119,11 @@ std::string decode_chunked(const std::string& raw)
 
 }  // namespace
 
-HttpClient::HttpClient(std::string host, int port) : m_host(std::move(host)), m_port(port) {}
+HttpClient::HttpClient(std::string host, int port) : m_host(std::move(host)), m_port(port)
+{
+}
 
-HttpResponse HttpClient::get(const std::string& path,
+HttpResponse HttpClient::get(const std::string&                        path,
                              const std::map<std::string, std::string>& headers)
 {
     return request("GET", path, "", headers);
@@ -213,10 +215,10 @@ HttpResponse HttpClient::request(const std::string& method, const std::string& p
     if (header_end == std::string::npos)
         throw std::runtime_error("http: malformed response");
 
-    const std::string head    = raw_response.substr(0, header_end);
+    const std::string head     = raw_response.substr(0, header_end);
     const std::string raw_body = raw_response.substr(header_end + 4);
 
-    HttpResponse response;
+    HttpResponse       response;
     std::istringstream stream(head);
     std::string        status_line;
     std::getline(stream, status_line);
@@ -246,7 +248,7 @@ HttpResponse HttpClient::request(const std::string& method, const std::string& p
     }
     else
     {
-        response.body = raw_body;
+        response.body        = raw_body;
         const auto length_it = response.headers.find("content-length");
         if (length_it != response.headers.end())
         {
@@ -259,8 +261,8 @@ HttpResponse HttpClient::request(const std::string& method, const std::string& p
     if (!response.body.empty())
     {
         Json::CharReaderBuilder builder;
-        std::string            errors;
-        std::istringstream     json_stream(response.body);
+        std::string             errors;
+        std::istringstream      json_stream(response.body);
         Json::parseFromStream(builder, json_stream, &response.json, &errors);
     }
 
@@ -269,7 +271,10 @@ HttpResponse HttpClient::request(const std::string& method, const std::string& p
 
 std::map<std::string, std::string> bearer(const std::string& token)
 {
-    return {{"Authorization", "Bearer " + token}, {"Content-Type", "application/json"}};
+    return {
+        {"Authorization", "Bearer " + token },
+        {"Content-Type",  "application/json"}
+    };
 }
 
 }  // namespace it

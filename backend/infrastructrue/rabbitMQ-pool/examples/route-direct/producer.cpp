@@ -27,22 +27,20 @@ int main()
 
     // 路由模式：消息根据 routing_key 精确匹配分发到对应队列
     const char* severities[] = {"error", "warning", "info"};
-    const char* messages[]   = {
-        "error: disk full",
-        "warning: disk usage 80%",
-        "info: service started",
-        "error: connection refused",
-        "warning: memory usage 85%",
-        "info: user login",
-        "error: timeout",
-        "info: request processed",
-        "warning: cpu usage 70%",
-        "info: heartbeat ok"
-    };
+    const char* messages[]   = {"error: disk full",
+                                "warning: disk usage 80%",
+                                "info: service started",
+                                "error: connection refused",
+                                "warning: memory usage 85%",
+                                "info: user login",
+                                "error: timeout",
+                                "info: request processed",
+                                "warning: cpu usage 70%",
+                                "info: heartbeat ok"};
 
     for (int i = 0; i < 10; i++)
     {
-        const char* severity = severities[i % 3];
+        const char*  severity = severities[i % 3];
         rmq::Message message(messages[i]);
         message.set_exchange("direct_logs");
         message.set_routing_key(severity);

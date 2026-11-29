@@ -20,7 +20,7 @@ int main()
 {
     std::signal(SIGINT, signal_handler);
     std::signal(SIGTERM, signal_handler);
-    
+
     rmq::ConnConfig cfg;
     rmq::Connection conn;
     conn.init(cfg);

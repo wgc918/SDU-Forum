@@ -1,5 +1,3 @@
-#include "../../include/client/consumer.h"
-
 #include <chrono>
 #include <csignal>
 #include <iostream>
@@ -8,6 +6,7 @@
 #include "../../include/broker/exchange.h"
 #include "../../include/broker/queue.h"
 #include "../../include/channnel/channelPool.h"
+#include "../../include/client/consumer.h"
 #include "../../include/connection/connection.h"
 
 std::atomic<bool> g_running{true};

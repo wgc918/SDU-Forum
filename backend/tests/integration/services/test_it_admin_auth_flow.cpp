@@ -106,8 +106,7 @@ TEST_CASE("admin_auth_flow: 刷新 access token（不轮换 refresh）")
     it::seed_admin(admin_id, "adpass12");
     const auto login = fx.auth.login(admin_id, "adpass12");
 
-    const auto refreshed =
-        fx.auth.refresh_token(login.refresh_token, login.access_token, false);
+    const auto refreshed = fx.auth.refresh_token(login.refresh_token, login.access_token, false);
     CHECK_FALSE(refreshed.access_token.empty());
     CHECK(infra::TokenSigner(infra::AppConfig::instance().jwt().admin_access_secret,
                              infra::AppConfig::instance().jwt().issuer)

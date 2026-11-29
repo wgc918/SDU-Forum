@@ -41,10 +41,10 @@ namespace rmq
 /// @brief AMQP 交换机类型枚举
 enum class ExchangeType
 {
-    Direct,   ///< 路由键精确匹配
-    Fanout,   ///< 广播到所有绑定的队列
-    Topic,    ///< 路由键模式匹配（支持 * 和 #）
-    Headers   ///< 基于消息头属性匹配
+    Direct,  ///< 路由键精确匹配
+    Fanout,  ///< 广播到所有绑定的队列
+    Topic,   ///< 路由键模式匹配（支持 * 和 #）
+    Headers  ///< 基于消息头属性匹配
 };
 
 /// @brief 将 ExchangeType 转换为 rabbitmq-c 所需的字符串表示

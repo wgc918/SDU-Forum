@@ -233,9 +233,9 @@ TEST_SUITE("AdminAccountRepository")
         CHECK(db.connection().state().int_params.empty());
         CHECK(db.connection().state().query_calls == 0);
         CHECK(db.connection().state().update_calls == 1);
-        CHECK(db.connection().state().events ==
-              std::vector<std::string>{"prepare", "bind_string", "bind_string", "bind_string",
-                                       "update"});
+        CHECK(db.connection().state().events == std::vector<std::string>{"prepare", "bind_string",
+                                                                         "bind_string",
+                                                                         "bind_string", "update"});
     }
 
     TEST_CASE("inisert_admin_account throws DatabaseError when db unavailable")

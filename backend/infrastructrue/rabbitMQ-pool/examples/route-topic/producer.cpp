@@ -34,14 +34,14 @@ int main()
     };
 
     const LogisticsMsg messages[] = {
-        {"beijing.chaoyang.delivering", "package #1001 in 朝阳区, delivering"},
-        {"beijing.haidian.arrived", "package #1002 in 海淀区, arrived"},
-        {"shanghai.pudong.delivering", "package #2001 in 浦东新区, delivering"},
-        {"beijing.chaoyang.delivered", "package #1003 in 朝阳区, delivered"},
-        {"shenzhen.nanshan.delivering", "package #3001 in 南山区, delivering"},
-        {"shanghai.jingan.arrived", "package #2002 in 静安区, arrived"},
-        {"beijing.xicheng.delivering", "package #1004 in 西城区, delivering"},
-        {"shanghai.pudong.delivered", "package #2003 in 浦东新区, delivered"},
+        {"beijing.chaoyang.delivering", "package #1001 in 朝阳区, delivering"  },
+        {"beijing.haidian.arrived",     "package #1002 in 海淀区, arrived"     },
+        {"shanghai.pudong.delivering",  "package #2001 in 浦东新区, delivering"},
+        {"beijing.chaoyang.delivered",  "package #1003 in 朝阳区, delivered"   },
+        {"shenzhen.nanshan.delivering", "package #3001 in 南山区, delivering"  },
+        {"shanghai.jingan.arrived",     "package #2002 in 静安区, arrived"     },
+        {"beijing.xicheng.delivering",  "package #1004 in 西城区, delivering"  },
+        {"shanghai.pudong.delivered",   "package #2003 in 浦东新区, delivered" },
     };
 
     for (int i = 0; i < 8; i++)

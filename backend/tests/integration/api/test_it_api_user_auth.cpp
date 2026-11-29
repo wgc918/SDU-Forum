@@ -267,14 +267,15 @@ TEST_CASE("api_user_auth: 刷新 access token 且不轮换 refresh token")
     body["refreshing"]   = false;
     body["access_token"] = tokens.access;
 
-    auto response = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
+    auto response =
+        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
 
     CHECK(response.status == 200);
     REQUIRE(response.has_json());
     CHECK(!it::data_string(response, "access_token").empty());
     CHECK(it::data_string(response, "refresh_token").empty());
 
-    const auto&        jwt    = infra::AppConfig::instance().jwt();
+    const auto&        jwt = infra::AppConfig::instance().jwt();
     infra::TokenSigner signer(jwt.access_secret, jwt.issuer);
     const auto         payload = signer.verify(it::data_string(response, "access_token"));
     REQUIRE(payload.has_value());
@@ -294,7 +295,8 @@ TEST_CASE("api_user_auth: 轮换后返回新的 refresh token")
     body["refreshing"]   = true;
     body["access_token"] = tokens.access;
 
-    auto response = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
+    auto response =
+        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
 
     CHECK(response.status == 200);
     REQUIRE(response.has_json());
@@ -321,8 +323,7 @@ TEST_CASE("api_user_auth: 轮换后旧 refresh token 再次刷新返回 401")
     body["refreshing"]   = true;
     body["access_token"] = tokens.access;
 
-    auto first =
-        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
+    auto first = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
     REQUIRE(first.status == 200);
 
     Json::Value replay;
@@ -349,7 +350,8 @@ TEST_CASE("api_user_auth: access token 不能用于刷新接口")
     body["refreshing"]   = false;
     body["access_token"] = tokens.access;
 
-    auto response = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.access));
+    auto response =
+        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.access));
 
     CHECK(response.status == 401);
     CHECK(it::error_code(response) == "UNAUTHORIZED");
@@ -366,7 +368,8 @@ TEST_CASE("api_user_auth: 刷新缺少 refreshing 返回 400 INVALID_PARAM")
     Json::Value body;
     body["access_token"] = tokens.access;
 
-    auto response = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
+    auto response =
+        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
 
     CHECK(response.status == 400);
     CHECK(it::error_code(response) == "INVALID_PARAM");
@@ -386,7 +389,8 @@ TEST_CASE("api_user_auth: 刷新时校验 Login 维度封禁")
     body["refreshing"]   = false;
     body["access_token"] = tokens.access;
 
-    auto response = it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
+    auto response =
+        it::post_json(kRefresh, it::to_json(body), it::auth_json_headers(tokens.refresh));
 
     CHECK(response.status == 403);
     CHECK(it::error_code(response) == "ACCOUNT_BANNED");
@@ -396,8 +400,8 @@ TEST_CASE("api_user_auth: 刷新时校验 Login 维度封禁")
 // 登出（真实 Redis 吊销）
 //-----------------------------------------------------------------------------
 
-TEST_CASE("api_user_auth: 登出成功返回 204 且重复登出被拒绝"
-          * doctest::skip(!it::redis_available()))
+TEST_CASE("api_user_auth: 登出成功返回 204 且重复登出被拒绝" *
+          doctest::skip(!it::redis_available()))
 {
     prepare();
 
@@ -436,7 +440,10 @@ TEST_CASE("api_user_auth: 登出 Authorization 方案错误返回 401")
     Json::Value body;
     body["refresh_token"] = "whatever";
 
-    auto response = it::post_json(kLogout, it::to_json(body), {{"Authorization", "Token abc"}});
+    auto response = it::post_json(kLogout, it::to_json(body),
+                                  {
+                                      {"Authorization", "Token abc"}
+    });
     CHECK(response.status == 401);
     CHECK(it::error_code(response) == "UNAUTHORIZED");
     CHECK(it::error_message(response).find("Bearer") != std::string::npos);
@@ -457,8 +464,8 @@ TEST_CASE("api_user_auth: 注销成功删除账号" * doctest::skip(!it::redis_a
     Json::Value body;
     body["refresh_token"] = tokens.refresh;
 
-    auto response =
-        it::http().request("POST", kLogoff, it::to_json(body), it::auth_json_headers(tokens.access));
+    auto response = it::http().request("POST", kLogoff, it::to_json(body),
+                                       it::auth_json_headers(tokens.access));
 
     CHECK(response.status == 204);
     CHECK(it::account_id_of(user_id) == 0);
@@ -475,8 +482,8 @@ TEST_CASE("api_user_auth: 注销后无法再登录" * doctest::skip(!it::redis_a
     Json::Value body;
     body["refresh_token"] = tokens.refresh;
 
-    auto logoff =
-        it::http().request("POST", kLogoff, it::to_json(body), it::auth_json_headers(tokens.access));
+    auto logoff = it::http().request("POST", kLogoff, it::to_json(body),
+                                     it::auth_json_headers(tokens.access));
     REQUIRE(logoff.status == 204);
 
     auto response = it::post_json(kLogin, it::to_json(credentials(user_id, kPassword)));
@@ -492,15 +499,14 @@ TEST_CASE("api_user_auth: 过期 access token 返回 401")
 {
     prepare();
 
-    const auto& jwt  = infra::AppConfig::instance().jwt();
+    const auto&        jwt = infra::AppConfig::instance().jwt();
     infra::TokenSigner signer(jwt.access_secret, jwt.issuer);
-    const auto expired = signer.sign(it::new_public_id(), infra::kUserRole, -60);
+    const auto         expired = signer.sign(it::new_public_id(), infra::kUserRole, -60);
 
     Json::Value body;
     body["refresh_token"] = "whatever";
 
-    auto response =
-        it::post_json(kLogout, it::to_json(body), it::auth_json_headers(expired.value));
+    auto response = it::post_json(kLogout, it::to_json(body), it::auth_json_headers(expired.value));
 
     CHECK(response.status == 401);
     CHECK(it::error_code(response) == "UNAUTHORIZED");

@@ -114,7 +114,6 @@ TEST_CASE("token_repo: 重复 refresh token 触发数据库异常")
     }
     catch (const common::AppException& error)
     {
-        CHECK(static_cast<int>(error.code()) ==
-              static_cast<int>(common::ErrorCode::DatabaseError));
+        CHECK(static_cast<int>(error.code()) == static_cast<int>(common::ErrorCode::DatabaseError));
     }
 }

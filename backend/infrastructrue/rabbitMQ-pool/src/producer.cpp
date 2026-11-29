@@ -20,12 +20,12 @@ bool Producer::send(const Message& message)
 
     amqp_basic_properties_t props = message.properties();
 
-    return guard->basic_publish(message.exchange(), message.routing_key(),
-                                &props, message.body_bytes());
+    return guard->basic_publish(message.exchange(), message.routing_key(), &props,
+                                message.body_bytes());
 }
 
 bool Producer::send(const std::string& exchange, const std::string& routing_key,
-                     const std::string& body, const amqp_basic_properties_t* props)
+                    const std::string& body, const amqp_basic_properties_t* props)
 {
     auto guard = m_channel_pool.acquire();
     if (!guard)

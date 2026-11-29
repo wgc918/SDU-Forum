@@ -39,9 +39,9 @@ std::mt19937& rng()
 
 std::string random_hex(size_t length)
 {
-    static const char* digits = "0123456789abcdef";
+    static const char*                 digits = "0123456789abcdef";
     std::uniform_int_distribution<int> dist(0, 15);
-    std::string out;
+    std::string                        out;
     out.reserve(length);
     for (size_t i = 0; i < length; ++i)
         out.push_back(digits[dist(rng())]);
@@ -76,15 +76,15 @@ const std::string& refresh_table()
 
 repository::IDbConnectionProvider& db()
 {
-    static bool initialized = false;
-    static repository::PooledDbConnectionProvider* provider = nullptr;
+    static bool                                    initialized = false;
+    static repository::PooledDbConnectionProvider* provider    = nullptr;
 
     if (!initialized)
     {
         load_config();
         check_safety();
 
-        const auto& cfg = infra::AppConfig::instance().database();
+        const auto&           cfg = infra::AppConfig::instance().database();
         dcp::ConnectionConfig conn_cfg;
         conn_cfg.db_name   = cfg.dbname;
         conn_cfg.user_name = cfg.user;
@@ -101,7 +101,8 @@ repository::IDbConnectionProvider& db()
         }
         catch (const std::exception& e)
         {
-            throw std::runtime_error(std::string("integration: MySQL pool init failed: ") + e.what() +
+            throw std::runtime_error(std::string("integration: MySQL pool init failed: ") +
+                                     e.what() +
                                      " (check SDU_IT_DB_* and whether MySQL is running)");
         }
         initialized = true;
@@ -112,7 +113,7 @@ repository::IDbConnectionProvider& db()
 
 repository::TokenStoreConfig token_store_config()
 {
-    const auto& cfg = infra::AppConfig::instance();
+    const auto&                  cfg = infra::AppConfig::instance();
     repository::TokenStoreConfig out;
     out.refresh_token_table = cfg.table().refresh_token_table;
     out.hash_secret         = cfg.jwt().hash_secret;
@@ -165,8 +166,8 @@ void reset_db()
 uint64_t seed_account(const std::string& user_id, const std::string& password,
                       std::string* public_id)
 {
-    const auto hash  = infra::hash_password(password, kTestIterations);
-    const auto pub   = new_public_id();
+    const auto hash = infra::hash_password(password, kTestIterations);
+    const auto pub  = new_public_id();
 
     auto conn = db().acquire();
     if (!conn)
@@ -233,8 +234,8 @@ uint64_t account_id_of(const std::string& user_id)
 
 uint64_t seed_ban(uint64_t account_id, ban::BanType type, ban::BanStatus status,
                   ban::ReasonCode reason_code, const std::string& reason,
-                  const std::string& banned_at, const std::string& expire_at,
-                  ban::BanSource source, const std::string& banned_by)
+                  const std::string& banned_at, const std::string& expire_at, ban::BanSource source,
+                  const std::string& banned_by)
 {
     auto conn = db().acquire();
     if (!conn)
@@ -302,7 +303,7 @@ void redis_flush_db()
     static bool initialized = false;
     if (!initialized)
     {
-        const auto& cfg = infra::AppConfig::instance().redis();
+        const auto&                cfg = infra::AppConfig::instance().redis();
         rcp::RedisConnectionConfig redis_cfg;
         redis_cfg.host     = cfg.host;
         redis_cfg.port     = cfg.port;

@@ -23,4 +23,4 @@ public:
     virtual DatabaseType get_database_type() const = 0;
 };
 
-} // namespace dcp
+}  // namespace dcp

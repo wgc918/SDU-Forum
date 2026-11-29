@@ -33,14 +33,14 @@ class HttpClient
 public:
     HttpClient(std::string host, int port);
 
-    HttpResponse get(const std::string& path,
+    HttpResponse get(const std::string&                        path,
                      const std::map<std::string, std::string>& headers = {});
 
     HttpResponse post(const std::string& path, const std::string& body,
                       const std::map<std::string, std::string>& headers = {});
 
     HttpResponse request(const std::string& method, const std::string& path,
-                         const std::string& body = "",
+                         const std::string&                        body    = "",
                          const std::map<std::string, std::string>& headers = {});
 
 private:

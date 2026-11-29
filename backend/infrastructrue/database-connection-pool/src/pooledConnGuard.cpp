@@ -77,4 +77,4 @@ void PooledConnGuard::release()
     }
 }
 
-} // namespace dcp
+}  // namespace dcp

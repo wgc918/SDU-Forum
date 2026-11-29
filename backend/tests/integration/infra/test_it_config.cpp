@@ -27,8 +27,7 @@ std::string write_temp_config(const std::string& name, const std::string& conten
 }
 
 /// 构造最小可用配置；三个参数用于注入安全护栏应当拒绝的取值
-std::string make_config(const std::string& account_table, const std::string& dbname,
-                        int                redis_db)
+std::string make_config(const std::string& account_table, const std::string& dbname, int redis_db)
 {
     std::string content = R"ini(
 [server]

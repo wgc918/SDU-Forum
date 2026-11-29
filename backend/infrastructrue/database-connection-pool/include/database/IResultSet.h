@@ -54,4 +54,4 @@ public:
     virtual bool is_null(uint16_t column_index)          = 0;
 };
 
-} // namespace dcp
+}  // namespace dcp

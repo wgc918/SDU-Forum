@@ -19,7 +19,7 @@ MySQLConnection::MySQLConnection(const ConnectionConfig& cfg)
     m_stmt = m_conn->createStatement();
     m_conn->setSchema(cfg.db_name);
 
-    //std::cout << "connection success" << std::endl;
+    // std::cout << "connection success" << std::endl;
 }
 
 MySQLConnection::~MySQLConnection()
@@ -251,4 +251,4 @@ uint64_t MySQLConnection::last_insert_id()
     return 0;
 }
 
-} // namespace dcp
+}  // namespace dcp

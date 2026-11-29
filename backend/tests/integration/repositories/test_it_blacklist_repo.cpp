@@ -53,16 +53,15 @@ TEST_CASE("blacklist_repo: 插入生效记录并查询")
     it::reset_db();
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    const auto     entry = make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd,
-                                     "spam", ban::BanStatus::Active, it::local_timestamp(3600));
+    const auto entry = make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd, "spam",
+                                  ban::BanStatus::Active, it::local_timestamp(3600));
 
     CHECK(repo().insert(entry));
 
     auto detail = repo().get_detail(account_id, ban::BanType::All);
     REQUIRE(detail.has_value());
     CHECK(detail->reason == "spam");
-    CHECK(static_cast<int>(detail->reason_code) ==
-          static_cast<int>(ban::ReasonCode::SpamAd));
+    CHECK(static_cast<int>(detail->reason_code) == static_cast<int>(ban::ReasonCode::SpamAd));
     CHECK(static_cast<int>(detail->status) == static_cast<int>(ban::BanStatus::Active));
     CHECK(detail->expire_at == entry.expire_at);
 
@@ -86,7 +85,7 @@ TEST_CASE("blacklist_repo: 已过期但 status=1 的记录不生效")
 
     // 未生效的记录仍然可按过期状态检索到
     repository::BlacklistFilter expired;
-    expired.status = ban::BanStatus::Expired;
+    expired.status          = ban::BanStatus::Expired;
     const auto expired_page = repo().search(expired, 1, 20);
     REQUIRE(expired_page.total == 1);
     CHECK(static_cast<int>(expired_page.item.front().status) ==
@@ -112,8 +111,7 @@ TEST_CASE("blacklist_repo: expire_outdated 批量置为已过期")
 
     const auto page = search_account(account_id);
     REQUIRE(page.total == 1);
-    CHECK(static_cast<int>(page.item.front().status) ==
-          static_cast<int>(ban::BanStatus::Expired));
+    CHECK(static_cast<int>(page.item.front().status) == static_cast<int>(ban::BanStatus::Expired));
     CHECK(page.item.front().unbanned_by == "system");
 }
 
@@ -133,8 +131,7 @@ TEST_CASE("blacklist_repo: 按维度解封")
 
     const auto page = search_account(account_id);
     REQUIRE(page.total == 1);
-    CHECK(static_cast<int>(page.item.front().status) ==
-          static_cast<int>(ban::BanStatus::Revoked));
+    CHECK(static_cast<int>(page.item.front().status) == static_cast<int>(ban::BanStatus::Revoked));
     CHECK(page.item.front().unban_reason == "appeal");
 }
 
@@ -144,8 +141,8 @@ TEST_CASE("blacklist_repo: 解封 All 清除全部生效记录")
     it::reset_db();
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    CHECK(repo().insert(make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd,
-                                   "all", ban::BanStatus::Active, it::local_timestamp(3600))));
+    CHECK(repo().insert(make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd, "all",
+                                   ban::BanStatus::Active, it::local_timestamp(3600))));
     CHECK(repo().insert(make_entry(account_id, ban::BanType::Comment, ban::ReasonCode::Porn,
                                    "comment", ban::BanStatus::Active, it::local_timestamp(3600))));
 
@@ -178,13 +175,13 @@ TEST_CASE("blacklist_repo: 条件检索与分页")
     it::reset_db();
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    CHECK(repo().insert(make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd,
-                                   "spam", ban::BanStatus::Active, it::local_timestamp(3600))));
-    CHECK(repo().insert(make_entry(account_id, ban::BanType::Comment, ban::ReasonCode::Porn,
-                                   "porn", ban::BanStatus::Active, it::local_timestamp(3600))));
-    CHECK(repo().insert(make_entry(account_id, ban::BanType::Post, ban::ReasonCode::SpamAd,
-                                   "old spam", ban::BanStatus::Revoked,
-                                   it::local_timestamp(3600))));
+    CHECK(repo().insert(make_entry(account_id, ban::BanType::All, ban::ReasonCode::SpamAd, "spam",
+                                   ban::BanStatus::Active, it::local_timestamp(3600))));
+    CHECK(repo().insert(make_entry(account_id, ban::BanType::Comment, ban::ReasonCode::Porn, "porn",
+                                   ban::BanStatus::Active, it::local_timestamp(3600))));
+    CHECK(
+        repo().insert(make_entry(account_id, ban::BanType::Post, ban::ReasonCode::SpamAd,
+                                 "old spam", ban::BanStatus::Revoked, it::local_timestamp(3600))));
 
     repository::BlacklistFilter by_reason;
     by_reason.reason = ban::ReasonCode::SpamAd;

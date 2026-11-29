@@ -31,7 +31,7 @@ int main()
         rmq::Message message("broadcast msg: " + std::to_string(i + 1));
         message.set_exchange("fanout_logs");
         // fanout 模式忽略 routing_key，所有绑定队列都会收到
-        //message.set_routing_key("");
+        // message.set_routing_key("");
         p.send(message);
         std::cout << "sent: " << message.body() << std::endl;
         std::this_thread::sleep_for(std::chrono::seconds(1));

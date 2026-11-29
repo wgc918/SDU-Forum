@@ -14,4 +14,4 @@ DatabaseType MySQLFactory::get_database_type() const
     return DatabaseType::MySQL;
 }
 
-} // namespace dcp
+}  // namespace dcp

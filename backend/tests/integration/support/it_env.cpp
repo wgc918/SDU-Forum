@@ -58,7 +58,7 @@ int tcp_connect(const std::string& host, uint16_t port, int timeout_ms)
     hints.ai_family   = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
 
-    addrinfo*        result = nullptr;
+    addrinfo*         result  = nullptr;
     const std::string service = std::to_string(port);
     if (::getaddrinfo(host.c_str(), service.c_str(), &hints, &result) != 0)
         return -1;
@@ -94,9 +94,10 @@ bool tcp_probe_redis(const std::string& host, uint16_t port)
         return false;
 
     const char ping[] = "PING\r\n";
-    const bool sent   = ::send(fd, ping, sizeof(ping) - 1, 0) == static_cast<ssize_t>(sizeof(ping) - 1);
-    char       buf[32] = {0};
-    const ssize_t n    = sent ? ::recv(fd, buf, sizeof(buf) - 1, 0) : -1;
+    const bool sent =
+        ::send(fd, ping, sizeof(ping) - 1, 0) == static_cast<ssize_t>(sizeof(ping) - 1);
+    char          buf[32] = {0};
+    const ssize_t n       = sent ? ::recv(fd, buf, sizeof(buf) - 1, 0) : -1;
     ::close(fd);
 
     return n > 0 && std::strncmp(buf, "+PONG", 5) == 0;
@@ -170,8 +171,8 @@ bool redis_available()
 std::string unique_suffix()
 {
     static std::atomic<uint32_t> counter{0};
-    const uint32_t value = counter.fetch_add(1);
-    char           buf[16];
+    const uint32_t               value = counter.fetch_add(1);
+    char                         buf[16];
     std::snprintf(buf, sizeof(buf), "%06u%03u", static_cast<unsigned>(::getpid() % 1000000),
                   static_cast<unsigned>(value % 1000));
     return buf;

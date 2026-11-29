@@ -27,7 +27,7 @@ sw::redis::Redis* RedisConnectionFactory::create_connection(const RedisConnectio
         conn = new sw::redis::Redis(opts, pool_opts);
         if (m_checker.check(conn) != HealthStatus::Healthy)
         {
-            //std::cerr << "[RedisConnectionFactory] Health check failed" << std::endl;
+            // std::cerr << "[RedisConnectionFactory] Health check failed" << std::endl;
             delete conn;
             conn = nullptr;
         }

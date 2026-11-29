@@ -18,7 +18,9 @@ namespace it
 /// 纯 JSON 请求头（无鉴权）
 inline std::map<std::string, std::string> json_headers()
 {
-    return {{"Content-Type", "application/json"}};
+    return {
+        {"Content-Type", "application/json"}
+    };
 }
 
 /// 带鉴权的 JSON 请求头
@@ -38,8 +40,7 @@ inline std::string to_json(const Json::Value& value)
 }
 
 /// 发送 JSON POST（默认自动带 Content-Type）
-inline HttpResponse post_json(const std::string&                        path,
-                              const std::string&                        body,
+inline HttpResponse post_json(const std::string& path, const std::string& body,
                               const std::map<std::string, std::string>& headers = json_headers())
 {
     return http().post(path, body, headers);

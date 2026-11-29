@@ -527,7 +527,7 @@ struct MockCacheState
     std::vector<SetCall>       set_calls;               ///< 实际写入序列
     int                        get_calls = 0;           ///< 实际读取次数
     std::optional<std::string> get_result;              ///< get 返回的缓存值
-    bool                       set_result = true;       ///< set 返回结果
+    bool                       set_result   = true;     ///< set 返回结果
     bool                       throw_on_get = false;    ///< get 是否抛出异常
     bool                       throw_on_set = false;    ///< set 是否抛出异常
     std::string                last_get_key;            ///< 最近一次读取的 key

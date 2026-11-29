@@ -16,7 +16,7 @@ enum class BearerError
 /// 解析 Authorization 头中的 Bearer token
 /// @return 去掉前缀并 trim 后的 token；失败返回 std::nullopt，原因写入 error
 std::optional<std::string> parse_bearer(const std::string& authorization,
-                                        BearerError*      error = nullptr);
+                                        BearerError*       error = nullptr);
 
 /// 返回 BearerError 对应的响应文案
 const char* bearer_error_message(BearerError error);

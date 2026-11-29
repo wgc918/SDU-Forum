@@ -19,7 +19,7 @@ namespace
 repository::AccountRecord make_record(const std::string& public_id, const std::string& password,
                                       int iterations = 1000)
 {
-    const auto hash = infra::hash_password(password, iterations);
+    const auto                hash = infra::hash_password(password, iterations);
     repository::AccountRecord record{};
     record.public_id     = public_id;
     record.password_hash = hash.hash;
@@ -35,7 +35,8 @@ TEST_CASE("account_repo: 插入后可按 user_id 与 public_id 查询")
     it::load_config();
     it::reset_db();
 
-    repository::AccountRepository repo(it::db(), infra::AppConfig::instance().table().account_table);
+    repository::AccountRepository repo(it::db(),
+                                       infra::AppConfig::instance().table().account_table);
 
     const std::string user_id   = it::new_user_id();
     const std::string public_id = it::new_public_id();
@@ -65,7 +66,8 @@ TEST_CASE("account_repo: 不存在的账号返回空")
     it::load_config();
     it::reset_db();
 
-    repository::AccountRepository repo(it::db(), infra::AppConfig::instance().table().account_table);
+    repository::AccountRepository repo(it::db(),
+                                       infra::AppConfig::instance().table().account_table);
 
     CHECK_FALSE(repo.find_account_by_user_id("__it_missing__").has_value());
     CHECK_FALSE(repo.find_account_by_public_id("__it_missing_public__").has_value());
@@ -76,7 +78,8 @@ TEST_CASE("account_repo: 删除账号")
     it::load_config();
     it::reset_db();
 
-    repository::AccountRepository repo(it::db(), infra::AppConfig::instance().table().account_table);
+    repository::AccountRepository repo(it::db(),
+                                       infra::AppConfig::instance().table().account_table);
 
     const std::string user_id   = it::new_user_id();
     const std::string public_id = it::new_public_id();
@@ -92,7 +95,8 @@ TEST_CASE("account_repo: 重复 user_id 触发数据库异常")
     it::load_config();
     it::reset_db();
 
-    repository::AccountRepository repo(it::db(), infra::AppConfig::instance().table().account_table);
+    repository::AccountRepository repo(it::db(),
+                                       infra::AppConfig::instance().table().account_table);
 
     const std::string user_id = it::new_user_id();
     CHECK(repo.insert_account_by_user_id(user_id, make_record(it::new_public_id(), "secret123")));
@@ -113,7 +117,8 @@ TEST_CASE("account_repo: 重复 public_id 触发数据库异常")
     it::load_config();
     it::reset_db();
 
-    repository::AccountRepository repo(it::db(), infra::AppConfig::instance().table().account_table);
+    repository::AccountRepository repo(it::db(),
+                                       infra::AppConfig::instance().table().account_table);
 
     const std::string public_id = it::new_public_id();
     CHECK(repo.insert_account_by_user_id(it::new_user_id(), make_record(public_id, "secret123")));

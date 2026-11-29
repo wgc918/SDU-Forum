@@ -47,9 +47,9 @@ TEST_CASE("db_pool: 绑定参数查询")
 TEST_CASE("db_pool: 更新语句返回受影响行数")
 {
     it::load_config();
-    const int affected =
-        it::exec("UPDATE `it_admin_account` SET password_hash = password_hash "
-                 "WHERE admin_id = '__it_no_such_admin__'");
+    const int affected = it::exec(
+        "UPDATE `it_admin_account` SET password_hash = password_hash "
+        "WHERE admin_id = '__it_no_such_admin__'");
     CHECK(affected == 0);
 }
 
@@ -61,8 +61,8 @@ TEST_CASE("db_pool: 并发获取连接")
     // 先做一次初始化，避免多线程同时触发懒初始化
     REQUIRE(provider.acquire() != nullptr);
 
-    constexpr int      kThreads = 4;
-    std::atomic<int>   ok{0};
+    constexpr int            kThreads = 4;
+    std::atomic<int>         ok{0};
     std::vector<std::thread> threads;
     threads.reserve(kThreads);
 

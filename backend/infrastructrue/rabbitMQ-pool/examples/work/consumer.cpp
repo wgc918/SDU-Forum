@@ -53,7 +53,7 @@ int main()
                     cout_mtx.lock();
                     std::cout << "recv: " << body << std::endl;
                     cout_mtx.unlock();
-                    
+
                     // 模拟耗时处理（每个任务耗时不同，体现公平分发）
                     int delay = (body.back() % 3 + 1) * 500;
                     std::this_thread::sleep_for(std::chrono::milliseconds(delay));

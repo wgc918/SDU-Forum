@@ -73,4 +73,4 @@ private:
     bool                    m_transaction;
 };
 
-} // namespace dcp
+}  // namespace dcp

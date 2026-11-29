@@ -18,8 +18,8 @@ namespace
 
 constexpr char kAdminLogin[] = "/admin/api/v1/auth/login";
 
-constexpr char kAdminPassword[] = "secret12";
-constexpr uint16_t kPermanent   = 0xFFFF;
+constexpr char     kAdminPassword[] = "secret12";
+constexpr uint16_t kPermanent       = 0xFFFF;
 
 void prepare()
 {
@@ -120,10 +120,9 @@ TEST_CASE("api_admin_users: 全站永久封禁写入生效记录")
     const auto admin      = admin_login();
     const auto account_id = seed_user();
 
-    auto response = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 1001, 0, kPermanent)),
-        it::auth_json_headers(admin.access_token));
+    auto response = it::post_json(ban_path(account_id),
+                                  it::to_json(ban_request(admin.admin_id, 1001, 0, kPermanent)),
+                                  it::auth_json_headers(admin.access_token));
     CHECK(response.status == 204);
 
     CHECK(count_bans(account_id) == 1);
@@ -140,10 +139,9 @@ TEST_CASE("api_admin_users: 按登录维度与时长封禁")
     const auto admin      = admin_login();
     const auto account_id = seed_user();
 
-    auto response = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 3003, 4, 0, 30)),
-        it::auth_json_headers(admin.access_token));
+    auto response = it::post_json(ban_path(account_id),
+                                  it::to_json(ban_request(admin.admin_id, 3003, 4, 0, 30)),
+                                  it::auth_json_headers(admin.access_token));
     CHECK(response.status == 204);
 
     CHECK(count_bans(account_id) == 1);
@@ -160,14 +158,14 @@ TEST_CASE("api_admin_users: 同维度重复封禁返回 409 CONFLICT")
     const auto account_id = seed_user();
     const auto headers    = it::auth_json_headers(admin.access_token);
 
-    auto first = it::post_json(ban_path(account_id),
-                               it::to_json(ban_request(admin.admin_id, 1001, 0, kPermanent)),
-                               headers);
+    auto first =
+        it::post_json(ban_path(account_id),
+                      it::to_json(ban_request(admin.admin_id, 1001, 0, kPermanent)), headers);
     REQUIRE(first.status == 204);
 
-    auto second = it::post_json(ban_path(account_id),
-                                it::to_json(ban_request(admin.admin_id, 1002, 0, kPermanent)),
-                                headers);
+    auto second =
+        it::post_json(ban_path(account_id),
+                      it::to_json(ban_request(admin.admin_id, 1002, 0, kPermanent)), headers);
     CHECK(second.status == 409);
     CHECK(it::error_code(second) == "CONFLICT");
 }
@@ -179,9 +177,9 @@ TEST_CASE("api_admin_users: 系统自动原因必须配合 auto/report 来源")
     const auto account_id = seed_user();
     const auto headers    = it::auth_json_headers(admin.access_token);
 
-    auto manual = it::post_json(ban_path(account_id),
-                                it::to_json(ban_request(admin.admin_id, 4001, 0, kPermanent)),
-                                headers);
+    auto manual =
+        it::post_json(ban_path(account_id),
+                      it::to_json(ban_request(admin.admin_id, 4001, 0, kPermanent)), headers);
     CHECK(manual.status == 400);
     CHECK(it::error_code(manual) == "INVALID_PARAM");
 
@@ -200,8 +198,8 @@ TEST_CASE("api_admin_users: 封禁参数非法返回 400")
 
     Json::Value missing_reason = ban_request(admin.admin_id, 1001, 0, kPermanent);
     missing_reason.removeMember("reason_code");
-    auto missing_reason_resp = it::post_json(ban_path(account_id), it::to_json(missing_reason),
-                                             headers);
+    auto missing_reason_resp =
+        it::post_json(ban_path(account_id), it::to_json(missing_reason), headers);
     CHECK(missing_reason_resp.status == 400);
     CHECK(it::error_code(missing_reason_resp) == "INVALID_PARAM");
 
@@ -211,30 +209,27 @@ TEST_CASE("api_admin_users: 封禁参数非法返回 400")
           400);
 
     auto bad_operator = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request("short", 1001, 0, kPermanent)), headers);
+        ban_path(account_id), it::to_json(ban_request("short", 1001, 0, kPermanent)), headers);
     CHECK(bad_operator.status == 400);
     CHECK(it::error_code(bad_operator) == "INVALID_PARAM");
 
-    auto bad_reason = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 1999, 0, kPermanent)), headers);
+    auto bad_reason =
+        it::post_json(ban_path(account_id),
+                      it::to_json(ban_request(admin.admin_id, 1999, 0, kPermanent)), headers);
     CHECK(bad_reason.status == 400);
     CHECK(it::error_code(bad_reason) == "INVALID_PARAM");
 
-    auto bad_type = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 1001, 99, kPermanent)), headers);
+    auto bad_type =
+        it::post_json(ban_path(account_id),
+                      it::to_json(ban_request(admin.admin_id, 1001, 99, kPermanent)), headers);
     CHECK(bad_type.status == 400);
 
     auto bad_duration = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 1001, 0, 3, 10)), headers);
+        ban_path(account_id), it::to_json(ban_request(admin.admin_id, 1001, 0, 3, 10)), headers);
     CHECK(bad_duration.status == 400);
 
     auto zero_duration = it::post_json(
-        ban_path(account_id),
-        it::to_json(ban_request(admin.admin_id, 1001, 0, 0, 0)), headers);
+        ban_path(account_id), it::to_json(ban_request(admin.admin_id, 1001, 0, 0, 0)), headers);
     CHECK(zero_duration.status == 400);
 
     auto bad_source = it::post_json(
@@ -308,13 +303,14 @@ TEST_CASE("api_admin_users: 解封缺少参数返回 400 INVALID_PARAM")
 
     Json::Value no_type;
     no_type["reason"] = "none";
-    CHECK(it::http().request("PATCH", unban_path(account_id), it::to_json(no_type), headers).status ==
-          400);
+    CHECK(
+        it::http().request("PATCH", unban_path(account_id), it::to_json(no_type), headers).status ==
+        400);
 
     Json::Value no_reason;
     no_reason["ban_type"] = 0;
-    auto response = it::http().request("PATCH", unban_path(account_id), it::to_json(no_reason),
-                                       headers);
+    auto response =
+        it::http().request("PATCH", unban_path(account_id), it::to_json(no_reason), headers);
     CHECK(response.status == 400);
     CHECK(it::error_code(response) == "INVALID_PARAM");
 }

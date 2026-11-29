@@ -1,4 +1,5 @@
 #include "../include/redis-pool/RedisConnGuard.h"
+
 #include "../include/redis-pool/RedisConnectionPool.h"
 
 namespace rcp
@@ -86,4 +87,4 @@ void RedisConnGuard::release()
     }
 }
 
-} // namespace rcp
+}  // namespace rcp

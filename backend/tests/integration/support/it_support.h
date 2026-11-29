@@ -47,7 +47,7 @@ uint64_t account_id_of(const std::string& user_id);
 uint64_t seed_ban(uint64_t account_id, ban::BanType type, ban::BanStatus status,
                   ban::ReasonCode reason_code, const std::string& reason,
                   const std::string& banned_at, const std::string& expire_at,
-                  ban::BanSource source = ban::BanSource::Manual,
+                  ban::BanSource     source    = ban::BanSource::Manual,
                   const std::string& banned_by = "admin");
 
 /// 生成满足长度约束的随机标识

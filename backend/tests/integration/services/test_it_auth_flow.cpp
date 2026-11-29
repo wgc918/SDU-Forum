@@ -38,12 +38,12 @@ common::ErrorCode error_code_of(Callable&& callable)
 
 struct Fixture
 {
-    test_support::FakeCacheProvider    cache;
-    repository::AccountRepository      account;
-    repository::TokenRepository        token;
-    repository::BlacklistRepository    blacklist;
-    admin::service::BanService         ban;
-    service::AuthService               auth;
+    test_support::FakeCacheProvider cache;
+    repository::AccountRepository   account;
+    repository::TokenRepository     token;
+    repository::BlacklistRepository blacklist;
+    admin::service::BanService      ban;
+    service::AuthService            auth;
 
     Fixture()
         : account(it::db(), infra::AppConfig::instance().table().account_table),
@@ -80,14 +80,12 @@ TEST_CASE("auth_flow: 登录成功并签发可校验的双 token")
     CHECK(result.refresh_token_exp > result.access_token_exp);
 
     const auto& jwt = infra::AppConfig::instance().jwt();
-    auto        access = infra::TokenSigner(jwt.access_secret, jwt.issuer)
-                             .verify(result.access_token);
+    auto access     = infra::TokenSigner(jwt.access_secret, jwt.issuer).verify(result.access_token);
     REQUIRE(access.has_value());
     CHECK(access->sub == public_id);
     CHECK(access->role == infra::kUserRole);
 
-    auto refresh = infra::TokenSigner(jwt.refresh_secret, jwt.issuer)
-                       .verify(result.refresh_token);
+    auto refresh = infra::TokenSigner(jwt.refresh_secret, jwt.issuer).verify(result.refresh_token);
     REQUIRE(refresh.has_value());
     CHECK(refresh->sub == public_id);
 }
@@ -134,7 +132,7 @@ TEST_CASE("auth_flow: 注册成功且重复 user_id 被拒绝")
     it::reset_db();
     Fixture fx;
 
-    const std::string user_id = it::new_user_id();
+    const std::string user_id   = it::new_user_id();
     const std::string public_id = fx.auth.signUp(user_id, "secret123");
     CHECK_FALSE(public_id.empty());
     CHECK(it::account_id_of(user_id) > 0);
@@ -175,8 +173,7 @@ TEST_CASE("auth_flow: 刷新 access token 且不轮换 refresh")
     it::seed_account(user_id, "secret123");
     const auto login = fx.auth.login(user_id, "secret123");
 
-    const auto refreshed =
-        fx.auth.refresh_token(login.refresh_token, login.access_token, false);
+    const auto refreshed = fx.auth.refresh_token(login.refresh_token, login.access_token, false);
     CHECK_FALSE(refreshed.access_token.empty());
     CHECK(infra::TokenSigner(infra::AppConfig::instance().jwt().access_secret,
                              infra::AppConfig::instance().jwt().issuer)
@@ -196,8 +193,7 @@ TEST_CASE("auth_flow: 轮换 refresh token 后旧 token 被吊销")
     it::seed_account(user_id, "secret123");
     const auto login = fx.auth.login(user_id, "secret123");
 
-    const auto refreshed =
-        fx.auth.refresh_token(login.refresh_token, login.access_token, true);
+    const auto refreshed = fx.auth.refresh_token(login.refresh_token, login.access_token, true);
     CHECK_FALSE(refreshed.refresh_token.empty());
     CHECK(infra::TokenSigner(infra::AppConfig::instance().jwt().refresh_secret,
                              infra::AppConfig::instance().jwt().issuer)
@@ -235,9 +231,9 @@ TEST_CASE("auth_flow: 刷新时校验登录封禁")
     it::seed_ban(id, ban::BanType::Login, ban::BanStatus::Active, ban::ReasonCode::SpamAd, "login",
                  it::local_timestamp(-60), it::local_timestamp(3600));
 
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.auth.refresh_token(login.refresh_token, login.access_token, false);
-          })) == static_cast<int>(common::ErrorCode::AccountBanned));
+    CHECK(static_cast<int>(error_code_of(
+              [&] { fx.auth.refresh_token(login.refresh_token, login.access_token, false); })) ==
+          static_cast<int>(common::ErrorCode::AccountBanned));
 }
 
 TEST_CASE("auth_flow: 注销删除账号")

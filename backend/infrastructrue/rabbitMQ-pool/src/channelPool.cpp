@@ -1,7 +1,7 @@
+#include "../include/channnel/channelPool.h"
+
 #include <iostream>
 #include <mutex>
-
-#include "../include/channnel/channelPool.h"
 
 namespace rmq
 {
@@ -73,7 +73,6 @@ size_t ChannelPool::size() const
 {
     return m_channel_max;
 }
-
 
 Connection& ChannelPool::connection()
 {

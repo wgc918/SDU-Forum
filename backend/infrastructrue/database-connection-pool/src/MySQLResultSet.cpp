@@ -140,4 +140,4 @@ bool MySQLResultSet::is_null(uint16_t column_index)
     return m_res->isNull(column_index);
 }
 
-} // namespace dcp
+}  // namespace dcp

@@ -88,4 +88,4 @@ protected:
     ConnectionConfig m_cfg;
 };
 
-} // namespace dcp
+}  // namespace dcp

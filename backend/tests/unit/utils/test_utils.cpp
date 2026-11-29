@@ -9,7 +9,6 @@
  */
 
 #include "doctest.h"
-
 #include "utils/utils.h"
 
 TEST_SUITE("Utils")

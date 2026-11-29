@@ -50,7 +50,7 @@ LoginResult AuthService::login(const std::string& user_id, const std::string& pa
 
     auto all_entry = m_ban_service.is_banned(account->id, ban::BanType::All);
     if (all_entry.has_value())
-    
+
     {
         LOGW("login failed: user_id=%s is banned all", user_id.c_str());
         throw common::AppException(common::ErrorCode::AccountBanned, "account is banned all");

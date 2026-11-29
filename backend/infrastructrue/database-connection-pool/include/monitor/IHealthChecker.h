@@ -29,4 +29,4 @@ public:
     virtual void set_timeout_ms(int timeout_ms) = 0;
 };
 
-} // namespace dcp
+}  // namespace dcp

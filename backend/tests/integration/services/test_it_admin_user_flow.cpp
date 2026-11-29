@@ -33,11 +33,10 @@ common::ErrorCode error_code_of(Callable&& callable)
 
 struct Fixture
 {
-    repository::BlacklistRepository repo;
+    repository::BlacklistRepository  repo;
     admin::service::AdminUserService service;
 
-    Fixture()
-        : repo(it::db(), infra::AppConfig::instance().table().blacklist_table), service(repo)
+    Fixture() : repo(it::db(), infra::AppConfig::instance().table().blacklist_table), service(repo)
     {
     }
 };
@@ -93,10 +92,12 @@ TEST_CASE("admin_user_flow: 重复封禁返回冲突")
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
     fx.service.ban(account_id, "admin", permanent_meta(ban::BanType::All, ban::ReasonCode::SpamAd));
 
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.ban(account_id, "admin",
-                             permanent_meta(ban::BanType::All, ban::ReasonCode::Porn));
-          })) == static_cast<int>(common::ErrorCode::Conflict));
+    CHECK(static_cast<int>(error_code_of(
+              [&]
+              {
+                  fx.service.ban(account_id, "admin",
+                                 permanent_meta(ban::BanType::All, ban::ReasonCode::Porn));
+              })) == static_cast<int>(common::ErrorCode::Conflict));
 }
 
 TEST_CASE("admin_user_flow: 限时封禁的过期时间在未来")
@@ -123,10 +124,12 @@ TEST_CASE("admin_user_flow: 全站封禁下新增其他维度被拒绝")
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
     fx.service.ban(account_id, "admin", permanent_meta(ban::BanType::All, ban::ReasonCode::SpamAd));
 
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.ban(account_id, "admin",
-                             permanent_meta(ban::BanType::Comment, ban::ReasonCode::Porn));
-          })) == static_cast<int>(common::ErrorCode::Conflict));
+    CHECK(static_cast<int>(error_code_of(
+              [&]
+              {
+                  fx.service.ban(account_id, "admin",
+                                 permanent_meta(ban::BanType::Comment, ban::ReasonCode::Porn));
+              })) == static_cast<int>(common::ErrorCode::Conflict));
 }
 
 TEST_CASE("admin_user_flow: 全站封禁下解除单一维度无效")
@@ -138,9 +141,9 @@ TEST_CASE("admin_user_flow: 全站封禁下解除单一维度无效")
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
     fx.service.ban(account_id, "admin", permanent_meta(ban::BanType::All, ban::ReasonCode::SpamAd));
 
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.unban(account_id, "admin", ban::BanType::Comment, "oops");
-          })) == static_cast<int>(common::ErrorCode::NotFound));
+    CHECK(static_cast<int>(error_code_of(
+              [&] { fx.service.unban(account_id, "admin", ban::BanType::Comment, "oops"); })) ==
+          static_cast<int>(common::ErrorCode::NotFound));
 }
 
 TEST_CASE("admin_user_flow: 解除全部封禁后不再生效")
@@ -161,8 +164,7 @@ TEST_CASE("admin_user_flow: 解除全部封禁后不再生效")
     filter.account_id = account_id;
     const auto page   = fx.repo.search(filter, 1, 20);
     REQUIRE(page.total == 1);
-    CHECK(static_cast<int>(page.item.front().status) ==
-          static_cast<int>(ban::BanStatus::Revoked));
+    CHECK(static_cast<int>(page.item.front().status) == static_cast<int>(ban::BanStatus::Revoked));
 }
 
 TEST_CASE("admin_user_flow: 解除不存在的封禁返回未找到")
@@ -172,9 +174,9 @@ TEST_CASE("admin_user_flow: 解除不存在的封禁返回未找到")
     Fixture fx;
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.unban(account_id, "admin", ban::BanType::All, "none");
-          })) == static_cast<int>(common::ErrorCode::NotFound));
+    CHECK(static_cast<int>(error_code_of(
+              [&] { fx.service.unban(account_id, "admin", ban::BanType::All, "none"); })) ==
+          static_cast<int>(common::ErrorCode::NotFound));
 }
 
 TEST_CASE("admin_user_flow: 过期兜底后不再生效")
@@ -199,8 +201,8 @@ TEST_CASE("admin_user_flow: 自定义原因写入原文")
     Fixture fx;
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    auto meta = permanent_meta(ban::BanType::All, ban::ReasonCode::ManualCustom);
-    meta.reason = "custom reason text";
+    auto           meta       = permanent_meta(ban::BanType::All, ban::ReasonCode::ManualCustom);
+    meta.reason               = "custom reason text";
     fx.service.ban(account_id, "admin", meta);
 
     const auto detail = fx.service.get_deatil(account_id, ban::BanType::All);
@@ -215,8 +217,8 @@ TEST_CASE("admin_user_flow: 标准原因忽略自定义文案")
     Fixture fx;
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    auto meta = permanent_meta(ban::BanType::All, ban::ReasonCode::SpamAd);
-    meta.reason = "should be ignored";
+    auto           meta       = permanent_meta(ban::BanType::All, ban::ReasonCode::SpamAd);
+    meta.reason               = "should be ignored";
     fx.service.ban(account_id, "admin", meta);
 
     const auto detail = fx.service.get_deatil(account_id, ban::BanType::All);
@@ -233,16 +235,20 @@ TEST_CASE("admin_user_flow: 参数校验失败场景")
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
 
     // 非法时长
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.ban(account_id, "admin",
-                             timed_meta(ban::BanType::All, ban::ReasonCode::SpamAd, 0, 0));
-          })) == static_cast<int>(common::ErrorCode::InvalidParam));
+    CHECK(static_cast<int>(error_code_of(
+              [&]
+              {
+                  fx.service.ban(account_id, "admin",
+                                 timed_meta(ban::BanType::All, ban::ReasonCode::SpamAd, 0, 0));
+              })) == static_cast<int>(common::ErrorCode::InvalidParam));
 
     // 自动类原因必须 source=auto/report
-    CHECK(static_cast<int>(error_code_of([&] {
-              fx.service.ban(account_id, "admin",
-                             permanent_meta(ban::BanType::All, ban::ReasonCode::AutoRuleHit));
-          })) == static_cast<int>(common::ErrorCode::InvalidParam));
+    CHECK(static_cast<int>(error_code_of(
+              [&]
+              {
+                  fx.service.ban(account_id, "admin",
+                                 permanent_meta(ban::BanType::All, ban::ReasonCode::AutoRuleHit));
+              })) == static_cast<int>(common::ErrorCode::InvalidParam));
 }
 
 TEST_CASE("admin_user_flow: 自动类原因配合自动来源可写入")
@@ -252,8 +258,8 @@ TEST_CASE("admin_user_flow: 自动类原因配合自动来源可写入")
     Fixture fx;
 
     const uint64_t account_id = it::seed_account(it::new_user_id(), "secret123");
-    auto meta        = permanent_meta(ban::BanType::All, ban::ReasonCode::AutoRuleHit);
-    meta.source      = ban::BanSource::Auto;
+    auto           meta       = permanent_meta(ban::BanType::All, ban::ReasonCode::AutoRuleHit);
+    meta.source               = ban::BanSource::Auto;
     fx.service.ban(account_id, "system", meta);
 
     const auto detail = fx.service.get_deatil(account_id, ban::BanType::All);

@@ -14,9 +14,9 @@
 namespace
 {
 
-constexpr char kLogin[]      = "/sdu_forum/api/v1/auth/login";
-constexpr char kSignUp[]     = "/sdu_forum/api/v1/auth/sign-up";
-constexpr char kAdminLogin[] = "/admin/api/v1/auth/login";
+constexpr char kLogin[]       = "/sdu_forum/api/v1/auth/login";
+constexpr char kSignUp[]      = "/sdu_forum/api/v1/auth/sign-up";
+constexpr char kAdminLogin[]  = "/admin/api/v1/auth/login";
 constexpr char kAdminLogout[] = "/admin/api/v1/auth/logout";
 
 void prepare()

@@ -44,7 +44,7 @@ bool port_connectable(int port)
     if (fd >= 0)
     {
         timeval tv{};
-        tv.tv_sec = 0;
+        tv.tv_sec  = 0;
         tv.tv_usec = 200 * 1000;
         ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
@@ -185,9 +185,9 @@ std::string ServerProcess::log_tail(size_t lines) const
 ServerProcess& server()
 {
     load_config();
-    static ServerProcess instance(server_port(),
-                                  std::string(SDU_IT_SOURCE_DIR) + "/build/reports/it-server-" +
-                                      std::to_string(server_port()) + ".log");
+    static ServerProcess instance(server_port(), std::string(SDU_IT_SOURCE_DIR) +
+                                                     "/build/reports/it-server-" +
+                                                     std::to_string(server_port()) + ".log");
     instance.start();
     return instance;
 }

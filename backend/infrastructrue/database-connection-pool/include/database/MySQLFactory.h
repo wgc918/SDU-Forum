@@ -19,4 +19,4 @@ public:
     DatabaseType get_database_type() const override;
 };
 
-} // namespace dcp
+}  // namespace dcp

@@ -27,7 +27,8 @@ public:
     void stop();
 
     bool running() const;
-    int  port() const
+
+    int port() const
     {
         return m_port;
     }

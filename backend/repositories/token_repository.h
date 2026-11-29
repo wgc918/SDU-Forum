@@ -34,8 +34,7 @@ public:
     /// @param db_provider 数据库连接提供者
     /// @param cache_provider 缓存连接提供者
     /// @param config token 存储配置
-    TokenRepository(IDbConnectionProvider& db_provider,
-                    ICacheConnectionProvider& cache_provider,
+    TokenRepository(IDbConnectionProvider& db_provider, ICacheConnectionProvider& cache_provider,
                     const TokenStoreConfig& config);
     /// @throws common::AppException 数据库不可用
     bool find_refresh_token(const std::string& token_hash);

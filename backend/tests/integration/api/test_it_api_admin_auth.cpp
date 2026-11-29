@@ -169,7 +169,7 @@ TEST_CASE("api_admin_auth: 管理员刷新 access token 且不轮换 refresh")
     CHECK(!it::data_string(response, "access_token").empty());
     CHECK(it::data_string(response, "refresh_token").empty());
 
-    const auto&        jwt    = infra::AppConfig::instance().jwt();
+    const auto&        jwt = infra::AppConfig::instance().jwt();
     infra::TokenSigner signer(jwt.admin_access_secret, jwt.issuer);
     const auto         payload = signer.verify(it::data_string(response, "access_token"));
     REQUIRE(payload.has_value());
@@ -196,7 +196,7 @@ TEST_CASE("api_admin_auth: 管理员轮换 refresh token 后旧 token 被拒绝"
 
     const auto&        jwt = infra::AppConfig::instance().jwt();
     infra::TokenSigner refresh_signer(jwt.admin_refresh_secret, jwt.issuer);
-    const auto payload = refresh_signer.verify(it::data_string(first, "refresh_token"));
+    const auto         payload = refresh_signer.verify(it::data_string(first, "refresh_token"));
     REQUIRE(payload.has_value());
     CHECK(payload->sub == admin_id);
     CHECK(payload->role == infra::kAdminRole);
@@ -217,8 +217,7 @@ TEST_CASE("api_admin_auth: 管理员轮换 refresh token 后旧 token 被拒绝"
 // 登出（真实 Redis 吊销）
 //-----------------------------------------------------------------------------
 
-TEST_CASE("api_admin_auth: 管理员登出成功且重复登出被拒绝"
-          * doctest::skip(!it::redis_available()))
+TEST_CASE("api_admin_auth: 管理员登出成功且重复登出被拒绝" * doctest::skip(!it::redis_available()))
 {
     prepare();
 
@@ -229,7 +228,8 @@ TEST_CASE("api_admin_auth: 管理员登出成功且重复登出被拒绝"
     Json::Value body;
     body["refresh_token"] = tokens.refresh;
 
-    auto first = it::post_json(kAdminLogout, it::to_json(body), it::auth_json_headers(tokens.access));
+    auto first =
+        it::post_json(kAdminLogout, it::to_json(body), it::auth_json_headers(tokens.access));
     CHECK(first.status == 204);
     CHECK(first.body.empty());
 
@@ -330,9 +330,9 @@ TEST_CASE("api_admin_auth: 过期管理员 access token 返回 401")
 {
     prepare();
 
-    const auto&         jwt    = infra::AppConfig::instance().jwt();
-    infra::TokenSigner  signer(jwt.admin_access_secret, jwt.issuer);
-    const auto          expired = signer.sign(it::new_admin_id(), infra::kAdminRole, -60);
+    const auto&        jwt = infra::AppConfig::instance().jwt();
+    infra::TokenSigner signer(jwt.admin_access_secret, jwt.issuer);
+    const auto         expired = signer.sign(it::new_admin_id(), infra::kAdminRole, -60);
 
     auto response = it::post_json(kAdminLogout, "{}", it::auth_json_headers(expired.value));
 

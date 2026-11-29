@@ -53,4 +53,4 @@ private:
     sql::ResultSet* m_res;
 };
 
-} // namespace dcp
+}  // namespace dcp
