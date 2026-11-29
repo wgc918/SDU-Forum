@@ -1,0 +1,23 @@
+name: C++ Code Style Check
+
+on:
+  push:
+    branches: [ "**" ] # 所有分支的 push 都检查
+  pull_request:
+    branches: [ "**" ] # 所有 PR 都检查
+
+jobs:
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run clang-format style check
+        uses: jidicula/clang-format-action@v4.19.0
+        with:
+          clang-format-version: '22' # 只接受主版本号；与本地 clang-format 22.1.7 保持一致
+          check-path: '.' # 检查根目录及子目录
+          fallback-style: 'Google' # 仅作为 .clang-format 缺失时的后备
+          # 排除第三方头文件与本地构建产物，避免误报
+          exclude-regex: '(^|/)(third_party|build|\.cache)/'
