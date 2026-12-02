@@ -9,7 +9,6 @@
 namespace middleware
 {
 
-
 class RoleMiddleware
 {
 public:
@@ -37,6 +36,5 @@ public:
     void invoke(const drogon::HttpRequestPtr& req, drogon::MiddlewareNextCallback&& next_cb,
                 drogon::MiddlewareCallback&& mcb) override;
 };
-
 
 }  // namespace middleware
