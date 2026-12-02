@@ -4,7 +4,6 @@
 #include <drogon/drogon_callbacks.h>
 
 #include <cctype>
-#include <cstdint>
 #include <optional>
 #include <utility>
 
@@ -12,6 +11,7 @@
 #include "common/api_response.h"
 #include "common/ban_enums.h"
 #include "common/errors.h"
+#include "common/request_context.h"
 #include "config/app_config.h"
 #include "log.h"
 #include "repositories/account_repository.h"
@@ -98,10 +98,13 @@ void AuthMiddleware::invoke(const drogon::HttpRequestPtr&    req,
         return;
     }
 
-    req->attributes()->insert(kPublicIdAttribute, payload->sub);
-    req->attributes()->insert(kUserRoleAttribute, payload->role);
-    req->attributes()->insert(kUserIdAttribute, account->user_id);
-    req->attributes()->insert(KAccountIdAttribute, account->id);
+    /// 默认使用客户端的request_id,没有则自动生成
+    std::string request_id = req->getHeader("X-Request-ID");
+    if (request_id.empty())
+        request_id = common::make_request_id();
+
+    common::request_ctx = {request_id, account->user_id, payload->sub, payload->role, account->id};
+
     next_cb(std::move(mcb));
 }
 
@@ -135,18 +138,4 @@ void RefreshAuthMiddleware::invoke(const drogon::HttpRequestPtr&    req,
     AuthMiddleware::invoke(req, std::move(next_cb), std::move(mcb));
 }
 
-std::string current_public_id(const drogon::HttpRequestPtr& req)
-{
-    return req->attributes()->get<std::string>(kPublicIdAttribute);
-}
-
-std::string current_user_id(const drogon::HttpRequestPtr& req)
-{
-    return req->attributes()->get<std::string>(kUserIdAttribute);
-}
-
-uint64_t current_account_id(const drogon::HttpRequestPtr& req)
-{
-    return req->attributes()->get<uint64_t>(KAccountIdAttribute);
-}
 }  // namespace middleware

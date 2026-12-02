@@ -1,7 +1,6 @@
 #include "services/auth_service.h"
 
 #include <json/json.h>
-#include <openssl/rand.h>
 
 #include <utility>
 
@@ -78,48 +77,12 @@ LoginResult AuthService::login(const std::string& user_id, const std::string& pa
     return result;
 }
 
-// 生成 n 位 Base62 随机串（密码学安全）
-static std::string random_base62(size_t n)
-{
-    static constexpr char kCharset[] =
-        "0123456789"
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-        "abcdefghijklmnopqrstuvwxyz";
-    static constexpr size_t kSize = sizeof(kCharset) - 1;  // 62
-
-    std::string out;
-    out.reserve(n);
-
-    // 为消除模偏差：拒绝采样。62 不整除 256，直接 % 62 会有偏。
-    // 取 256 - (256 % 62) = 248 作为接受上限。
-    constexpr unsigned kLimit = 256 - (256 % kSize);  // 248
-    unsigned char      buf[64];
-
-    while (out.size() < n)
-    {
-        size_t need  = n - out.size();
-        size_t chunk = need < sizeof(buf) ? need : sizeof(buf);
-        // 多取一些，抵消拒绝采样丢弃的字节
-        size_t want = chunk + chunk / 4 + 8;
-        if (want > sizeof(buf))
-            want = sizeof(buf);
-        if (RAND_bytes(buf, static_cast<int>(want)) != 1)
-            return "";
-        for (size_t i = 0; i < want && out.size() < n; ++i)
-        {
-            if (buf[i] < kLimit)
-                out += kCharset[buf[i] % kSize];
-        }
-    }
-    return out;
-}
-
 // 生成对外公开 ID：prefix + '_' + base62
 static std::string make_public_id(const std::string& prefix = "usr", size_t rand_len = 20)
 {
     if (rand_len < 12 || rand_len > 32)
         throw std::invalid_argument("rand_len must be 12..32");
-    return prefix + "_" + random_base62(rand_len);
+    return prefix + "_" + utils::rand_str(rand_len);
 }
 
 std::string AuthService::signUp(const std::string& user_id, const std::string& passward)

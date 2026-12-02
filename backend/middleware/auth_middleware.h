@@ -4,9 +4,6 @@
 #include <drogon/HttpRequest.h>
 #include <drogon/drogon_callbacks.h>
 
-#include <cstdint>
-#include <string>
-
 #include "auth/token_signer.h"
 #include "config/app_config.h"
 #include "repositories/account_repository.h"
@@ -16,17 +13,11 @@
 namespace middleware
 {
 
-/// 鉴权通过后注入请求属性的 key，可通过 current_public_id() 读取
-inline constexpr char kPublicIdAttribute[]  = "public_id";
-inline constexpr char kUserRoleAttribute[]  = "role";
-inline constexpr char kUserIdAttribute[]    = "user_id";
-inline constexpr char KAccountIdAttribute[] = "account_id";
-
 /**
- * @brief JWT 鉴权中间件（Drogon 版本）
+ * @brief JWT 鉴权中间件
  *
- * 验证 Authorization: Bearer <access_token>，校验签名、issuer 与有效期后，
- * 把 token 中的 user_id 注入 req->attributes()。
+ * 验证 Authorization: Bearer <token>，校验签名、issuer 与有效期后，
+ * 把 token 中的认证信息注入请求上下文。
  */
 class AuthMiddleware
 {
@@ -70,12 +61,5 @@ public:
     void invoke(const drogon::HttpRequestPtr& req, drogon::MiddlewareNextCallback&& next_cb,
                 drogon::MiddlewareCallback&& mcb) override;
 };
-
-/// 读取 AuthMiddleware 注入的 user_id；未鉴权时返回空字符串
-std::string current_public_id(const drogon::HttpRequestPtr& req);
-
-std::string current_user_id(const drogon::HttpRequestPtr& req);
-
-uint64_t current_account_id(const drogon::HttpRequestPtr& req);
 
 }  // namespace middleware

@@ -10,6 +10,7 @@
 #include "auth/token_signer.h"
 #include "common/api_response.h"
 #include "common/errors.h"
+#include "common/request_context.h"
 #include "config/app_config.h"
 #include "log.h"
 #include "repositories/token_repository.h"
@@ -73,9 +74,13 @@ void AdminAuthMiddleware::invoke(const drogon::HttpRequestPtr&    req,
                                    "invalid or expired access token"));
         return;
     }
+    /// 默认使用客户端的request_id,没有则自动生成
+    std::string request_id = req->getHeader("X-Request-ID");
+    if (request_id.empty())
+        request_id = common::make_request_id();
 
-    req->attributes()->insert(kAdminIdAttribute, payload->sub);
-    req->attributes()->insert(kAdminRoleAttribute, payload->role);
+    common::request_ctx = {request_id, payload->sub, "", payload->role, 0};
+
     next_cb(std::move(mcb));
 }
 
@@ -103,11 +108,6 @@ void AdminRefreshAuthMiddleware::invoke(const drogon::HttpRequestPtr&    req,
                                         drogon::MiddlewareCallback&&     mcb)
 {
     AdminAuthMiddleware::invoke(req, std::move(next_cb), std::move(mcb));
-}
-
-std::string current_admin_id(const drogon::HttpRequestPtr& req)
-{
-    return req->attributes()->get<std::string>(kAdminIdAttribute);
 }
 
 }  // namespace middleware

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -27,4 +28,7 @@ std::string trim(const std::string& value);
 std::string hmac_sha256_base64url(const std::string& secret, const std::string& data);
 
 std::string timestamp_to_string(uint64_t timestamp);
+
+/// 生成n位Base62 随机串
+std::string rand_str(std::size_t n);
 }  // namespace utils
