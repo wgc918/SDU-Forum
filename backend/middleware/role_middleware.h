@@ -9,7 +9,6 @@
 namespace middleware
 {
 
-inline constexpr char kRoleAttribute[] = "role";
 
 class RoleMiddleware
 {
@@ -39,5 +38,5 @@ public:
                 drogon::MiddlewareCallback&& mcb) override;
 };
 
-std::string current_role(const drogon::HttpRequestPtr& req);
+
 }  // namespace middleware
