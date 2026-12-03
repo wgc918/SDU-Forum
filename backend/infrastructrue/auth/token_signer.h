@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace infra
@@ -22,6 +21,9 @@ struct TokenPayload
     std::string sub;
     std::string issuer;
     std::string role;
+    std::string aud;
+    std::string sid;
+    std::string token_type;
     int64_t     issued_at  = 0;
     int64_t     expires_at = 0;
 };
@@ -31,13 +33,19 @@ class TokenSigner
 {
 public:
     TokenSigner(std::string secret, std::string issuer);
-    // 后续引入后台管理api时，要在token中添加role进行区分权限
-    SignedToken sign(const std::string& sub, const std::string& role, int64_t ttl_seconds) const;
 
-    /// 校验签名、issuer 与有效期；任何一项不通过都返回 std::nullopt
-    std::optional<TokenPayload> verify(const std::string& token) const;
+    SignedToken sign(const std::string& sub, const std::string& role, const std::string& aud,
+                     const std::string& sid, const std::string& token_type,
+                     int64_t ttl_seconds) const;
 
-    /// 考虑新增解析token和查询token ttl 的接口
+    /// 只解析 token（base64url 解码 + JSON 解析），不校验签名、issuer 与有效期。
+    /// 解析失败抛出 common::AppException（内部错误码 TokenMalformed）。
+    /// 返回值不可用于鉴权，仅用于读取 token 中的非敏感字段。
+    TokenPayload parse(const std::string& token) const;
+
+    /// 校验签名、issuer 与有效期；失败抛出 common::AppException。
+    /// 内部错误码：TokenMalformed / TokenSignatureInvalid / TokenExpired（见 common/errors.h）。
+    TokenPayload verify(const std::string& token) const;
 
 private:
     std::string m_secret;
