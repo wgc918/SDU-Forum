@@ -6,12 +6,14 @@
 #include <openssl/hmac.h>
 
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <utility>
 
 #include "codec/base64url.h"
 #include "common/errors.h"
+#include "utils/utils.h"
 
 namespace infra
 {
@@ -20,11 +22,19 @@ namespace
 
 constexpr char kAlgorithm[] = "HS256";
 
+/// token 相关错误统一以业务异常抛出，内部错误码取自 common/errors.h
+[[noreturn]] void throw_token_error(common::InternalErrorCode code, const std::string& operation,
+                                    const std::string& internal_message)
+{
+    throw common::AppException(code, {common::ErrorDomain::Token, operation}, internal_message);
+}
+
 std::string base64_url_encode(const std::string& input)
 {
     std::string out;
     if (!infra::codec::base64_url_encode(input, out))
-        throw std::runtime_error("failed to base64 encode jwt segment");
+        throw_token_error(common::InternalErrorCode::Internal, "sign token",
+                          "failed to base64 encode jwt segment");
     return out;
 }
 
@@ -43,9 +53,8 @@ std::string hmac_sha256(const std::string& secret, const std::string& data)
     if (HMAC(EVP_sha256(), secret.data(), static_cast<int>(secret.size()),
              reinterpret_cast<const unsigned char*>(data.data()), data.size(), digest,
              &digest_len) == nullptr)
-    {
-        throw std::runtime_error("failed to sign jwt");
-    }
+        throw_token_error(common::InternalErrorCode::Internal, "sign token",
+                          "failed to hmac token");
 
     return std::string(reinterpret_cast<char*>(digest), digest_len);
 }
@@ -67,13 +76,6 @@ bool parse_json(const std::string& text, Json::Value& output)
     std::string                       errors;
     std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
     return reader->parse(text.data(), text.data() + text.size(), &output, &errors);
-}
-
-/// token 相关错误统一以业务异常抛出，内部错误码取自 common/errors.h
-[[noreturn]] void throw_token_error(common::InternalErrorCode code, const std::string& operation,
-                                    const std::string& internal_message)
-{
-    throw common::AppException(code, {common::ErrorDomain::Token, operation}, internal_message);
 }
 
 /// JWT 固定为 header.payload.signature 三段，缺段或空段均视为格式错误
@@ -255,6 +257,15 @@ TokenPayload TokenSigner::verify(const std::string& token) const
         throw_token_error(common::InternalErrorCode::TokenExpired, operation, "jwt has expired");
 
     return result;
+}
+
+std::string make_session_id(const std::string& prefix, const std::size_t len)
+{
+    std::string str = utils::rand_str(len);
+    if (str.empty())
+        throw_token_error(common::InternalErrorCode::Internal, "sign token",
+                          "make session id failed");
+    return prefix + "_" + str;
 }
 
 }  // namespace infra

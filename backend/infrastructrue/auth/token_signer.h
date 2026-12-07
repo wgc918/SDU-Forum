@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -12,9 +13,13 @@ struct SignedToken
     int64_t     expires_at;  // Unix 秒
 };
 
-// 放在这里不是很好，但是先放这了
-constexpr char kUserRole[]  = "sduforum_user";
-constexpr char kAdminRole[] = "sduforum_admin";
+// 用户端，管理管理端隔离信息
+constexpr char kUserRole[]        = "sduforum_user";
+constexpr char kAdminRole[]       = "sduforum_admin";
+constexpr char kUserAudience[]    = "sduforum_user_api";
+constexpr char kAdminAudience[]   = "sduforum_admin_api";
+constexpr char kAccessTokenType[] = "access";
+constexpr char kFreshTokenType[]  = "refresh";
 
 struct TokenPayload
 {
@@ -51,5 +56,7 @@ private:
     std::string m_secret;
     std::string m_issuer;
 };
+
+std::string make_session_id(const std::string prefix = "sid", const std::size_t len = 20);
 
 }  // namespace infra
