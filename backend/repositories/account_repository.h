@@ -1,24 +1,21 @@
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 
 #include "repositories/connection_provider.h"
+#include "repositories/repository.h"
 
 namespace repository
 {
 
-using AccountId = std::uint64_t;
-using Timestamp = std::chrono::system_clock::time_point;
-
 /// 密码学凭据：由上层认证服务生成，仓储只负责持久化
 struct PasswordCredential
 {
-    std::string   hash;        // password_hash, PBKDF2-SHA256 hex
-    std::string   salt;        // salt, 随机盐 hex
-    std::uint32_t iterations;  // PBKDF2 迭代次数
+    std::string hash;        // password_hash, PBKDF2-SHA256 hex
+    std::string salt;        // salt, 随机盐 hex
+    uint32_t    iterations;  // PBKDF2 迭代次数
 };
 
 /// account 表的行映射

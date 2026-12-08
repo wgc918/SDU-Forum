@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "common/errors.h"
+#include "common/request_context.h"
 #include "database/IResultSet.h"
 #include "log.h"
 
@@ -90,7 +91,8 @@ std::optional<AccountRecord> AccountRepository::find_by_id(AccountId id)
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("find account by id failed: %s", e.what());
+        LOGE("request_id=%s find account by id failed: id=%llu error=%s",
+             common::current_request_id().c_str(), static_cast<unsigned long long>(id), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "find_by_id",
                             "database query failed");
     }
@@ -112,7 +114,8 @@ std::optional<AccountRecord> AccountRepository::find_by_public_id(const std::str
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("find account by public_id failed: %s", e.what());
+        LOGE("request_id=%s find account by public_id failed: public_id=%s error=%s",
+             common::current_request_id().c_str(), public_id.c_str(), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "find_by_public_id",
                             "database query failed");
     }
@@ -134,7 +137,8 @@ std::optional<AccountRecord> AccountRepository::find_by_user_id(const std::strin
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("find account by user_id failed: %s", e.what());
+        LOGE("request_id=%s find account by user_id failed: user_id=%s error=%s",
+             common::current_request_id().c_str(), user_id.c_str(), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "find_by_user_id",
                             "database query failed");
     }
@@ -157,7 +161,8 @@ bool AccountRepository::exists_by_user_id(const std::string& user_id)
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("check account existence failed: %s", e.what());
+        LOGE("request_id=%s check account existence failed: user_id=%s error=%s",
+             common::current_request_id().c_str(), user_id.c_str(), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "exists_by_user_id",
                             "database query failed");
     }
@@ -194,10 +199,12 @@ std::optional<AccountRecord> AccountRepository::create(const CreateAccountParams
     {
         if (e.getErrorCode() == kDuplicateEntry)
         {
-            LOGW("create account conflict: %s", e.what());
+            LOGW("request_id=%s create account conflict: user_id=%s error=%s",
+                 common::current_request_id().c_str(), params.user_id.c_str(), e.what());
             return std::nullopt;
         }
-        LOGE("create account failed: %s", e.what());
+        LOGE("request_id=%s create account failed: user_id=%s error=%s",
+             common::current_request_id().c_str(), params.user_id.c_str(), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "create",
                             "database insert failed");
     }
@@ -220,7 +227,8 @@ bool AccountRepository::update_credential(AccountId id, const PasswordCredential
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("update account credential failed: %s", e.what());
+        LOGE("request_id=%s update account credential failed: id=%llu error=%s",
+             common::current_request_id().c_str(), static_cast<unsigned long long>(id), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "update_credential",
                             "database update failed");
     }
@@ -239,7 +247,8 @@ bool AccountRepository::soft_delete(AccountId id)
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("soft delete account failed: %s", e.what());
+        LOGE("request_id=%s soft delete account failed: id=%llu error=%s",
+             common::current_request_id().c_str(), static_cast<unsigned long long>(id), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "soft_delete",
                             "database update failed");
     }
@@ -257,7 +266,8 @@ bool AccountRepository::hard_delete(AccountId id)
     }
     catch (const sql::SQLException& e)
     {
-        LOGE("hard delete account failed: %s", e.what());
+        LOGE("request_id=%s hard delete account failed: id=%llu error=%s",
+             common::current_request_id().c_str(), static_cast<unsigned long long>(id), e.what());
         throw_account_error(common::InternalErrorCode::DatabaseOperationFailed, "hard_delete",
                             "database delete failed");
     }

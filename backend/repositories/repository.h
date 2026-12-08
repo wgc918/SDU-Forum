@@ -1,4 +1,11 @@
 #pragma once
 
-#include "repositories/account_repository.h"
-#include "repositories/blacklist_repository.h"
+#include <chrono>
+#include <cstdint>
+
+namespace repository
+{
+using AccountId = uint64_t;
+using Timestamp = std::chrono::system_clock::time_point;
+
+}  // namespace repository
