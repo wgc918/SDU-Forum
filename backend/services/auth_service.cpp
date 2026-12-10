@@ -105,13 +105,7 @@ dto::AuthTokenResponse AuthService::login(const dto::LoginRequest& request)
     {
         LOGW("request_id=%s login failed: user_id=%s is banned",
              common::current_request_id().c_str(), request.user_id.c_str());
-        Json::Value data;
-        using namespace std::chrono;
-        data["ban_at"]   = duration_cast<seconds>(ban_dto->ban_at.time_since_epoch()).count();
-        data["exp_at"]   = duration_cast<seconds>(ban_dto->exp_at.time_since_epoch()).count();
-        data["type"]     = ban_dto->ban_type;
-        data["reason"]   = ban_dto->ban_reason;
-        data["duration"] = ban_dto->duration;
+        Json::Value data = ban_dto_to_json(*ban_dto);
         throw_auth_error(common::InternalErrorCode::AccountBanned, "login", "account is banned",
                          data);
     }
@@ -201,13 +195,7 @@ dto::AuthTokenResponse AuthService::refresh_token(const dto::RefreshTokenRequest
     {
         LOGW("request_id=%s refresh token failed: user_id=%s is banned",
              common::current_request_id().c_str(), common::current_user_id().c_str());
-        Json::Value data;
-        using namespace std::chrono;
-        data["ban_at"]   = duration_cast<seconds>(ban_dto->ban_at.time_since_epoch()).count();
-        data["exp_at"]   = duration_cast<seconds>(ban_dto->exp_at.time_since_epoch()).count();
-        data["type"]     = ban_dto->ban_type;
-        data["reason"]   = ban_dto->ban_reason;
-        data["duration"] = ban_dto->duration;
+        Json::Value data = ban_dto_to_json(*ban_dto);
         throw_auth_error(common::InternalErrorCode::AccountBanned, "refresh_token",
                          "account is banned", data);
     }
