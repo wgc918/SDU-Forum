@@ -130,7 +130,7 @@ void AppConfig::load(const std::string& path)
     auto& table                 = section_of("tables");
     m_table.account_table       = std::string(table["account_table"]);
     m_table.blacklist_table     = std::string(table["blacklist_table"]);
-    m_table.refresh_token_table = std::string(table["refresh_token_table"]);
+    m_table.token_table         = std::string(table["refresh_token_table"]);
     m_table.admin_account_table = std::string(table["admin_account_table"]);
 
     auto& redis      = section_of("redis");
@@ -193,7 +193,7 @@ void AppConfig::validate() const
         throw std::runtime_error("config item [tables.account_table] is required");
     if (m_table.blacklist_table.empty())
         throw std::runtime_error("config item [tables.blacklist_table] is required");
-    if (m_table.refresh_token_table.empty())
+    if (m_table.token_table.empty())
         throw std::runtime_error("config item [tables.refresh_token_table] is required");
     if (m_table.admin_account_table.empty())
         throw std::runtime_error("config item [tables.admin_account_table] is required");

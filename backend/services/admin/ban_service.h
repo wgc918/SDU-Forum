@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
 #include "common/ban_enums.h"
 #include "repositories/blacklist_repository.h"
+#include "repositories/repository.h"
 
 /// 因为登录接口没有经过中间件校验 all(全站封禁)
 /// 所以需要单独校验all
@@ -14,14 +16,26 @@
 
 namespace admin::service
 {
+namespace dto
+{
+struct BanDto
+{
+    repository::Timestamp ban_at;
+    repository::Timestamp exp_at;
+    std::size_t           duration;  // 单位小时
+    std::string           ban_type;
+    std::string           ban_reason;
+};
+}  // namespace dto
+
+/// 共享的封禁检查服务，供各业务检查点使用
 class BanService
 {
 public:
     BanService(repository::BlacklistRepository& blacklist_repo);
 
     /// 查询用户在某维度是否被禁（用于评论/发帖等拦截点）
-    std::optional<repository::BlacklistEntry> is_banned(uint64_t     account_id,
-                                                        ban::BanType type) const;
+    std::optional<dto::BanDto> is_banned(uint64_t account_id, ban::BanType type) const;
 
 private:
     repository::BlacklistRepository& m_blacklist_repo;

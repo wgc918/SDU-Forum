@@ -2,23 +2,68 @@
 
 #include <jdbc/cppconn/exception.h>
 
-#include <exception>
+#include <chrono>
+#include <memory>
 #include <optional>
 
+#include "auth/token_signer.h"
 #include "common/errors.h"
+#include "common/request_context.h"
 #include "conn-pool/pooledConnGuard.h"
 #include "log.h"
 #include "redis-pool/RedisConnGuard.h"
+#include "repositories/connection_provider.h"
 #include "utils/utils.h"
 
 namespace repository
 {
+
+namespace
+{
+/// MySQL 唯一键冲突错误码（ER_DUP_ENTRY）
+constexpr int         kDuplicateEntry  = 1062;
+constexpr const char* kNullSentinel    = "__NULL__";    // 空值哨兵（防缓存穿透）
+constexpr const char* kPresentSentinel = "__EXISTS__";  // 仅用于 exist_token 的存在标记
+
+std::string make_token_cache_key(const std::string& token_hash, const std::string& token_type)
+{
+    return "token:" + token_type + ":" + token_hash;
+}
+
+[[noreturn]] void throw_token_error(common::InternalErrorCode code, const char* operation,
+                                    const std::string& internal_message)
+{
+    throw common::AppException(code, {common::ErrorDomain::Token, operation}, internal_message);
+}
+
+/// 获取数据库连接，不可用时统一抛出业务异常
+std::unique_ptr<IDbConnection> acquire_db_connection(IDbConnectionProvider& provider,
+                                                     const char*            operation)
+{
+    auto conn = provider.acquire();
+    if (!conn)
+        throw_token_error(common::InternalErrorCode::DatabaseUnavailable, operation,
+                          "database connection unavailable");
+    return conn;
+}
+
+std::unique_ptr<ICacheConnection> acquire_cache_connection(ICacheConnectionProvider& provider,
+                                                           const char*               operation)
+{
+    auto conn = provider.acquire();
+    if (!conn)
+        throw_token_error(common::InternalErrorCode::CacheUnavailable, operation,
+                          "redis connection unavailable");
+    return conn;
+}
+}  // namespace
+
 TokenRepository::TokenRepository(IDbConnectionProvider&    db_provider,
                                  ICacheConnectionProvider& cache_provider,
                                  const TokenStoreConfig&   config)
     : m_db_provider(db_provider),
       m_cache_provider(cache_provider),
-      m_refresh_token_table(config.refresh_token_table),
+      m_token_table(config.token_table),
       m_hash_secret(config.hash_secret),
       m_refresh_ttl_s(config.refresh_ttl_s),
       m_access_ttl_s(config.access_ttl_s)
@@ -26,148 +71,107 @@ TokenRepository::TokenRepository(IDbConnectionProvider&    db_provider,
 }
 
 /// @throws common::AppException 数据库不可用
-bool TokenRepository::find_refresh_token(const std::string& token_hash)
+bool TokenRepository::exist_token(const std::string& token_hash, const std::string& token_type)
 {
-    auto db_func = [&]()
-    {
-        auto db_conn = m_db_provider.acquire();
-        if (!db_conn)
-            throw common::AppException(common::ErrorCode::DatabaseError,
-                                       "database connection unavailable");
-        try
-        {
-            db_conn->prepare_statement("SELECT id FROM " + m_refresh_token_table +
-                                       " WHERE token_hash=?");
-            db_conn->set_string(1, token_hash);
-            auto db_res = db_conn->execute_query();
-            if (!db_res)
-                throw common::AppException(common::ErrorCode::DatabaseError,
-                                           "database query returned no result set");
-            if (!db_res->next())
-                return false;
-        }
-        catch (const sql::SQLException& e)
-        {
-            LOGW("query refresh_token failed:%s", e.what());
-            throw common::AppException(common::ErrorCode::DatabaseError, "database query failed");
-        }
-        return true;
-    };
+    auto redis_conn = acquire_cache_connection(m_cache_provider, "exist token");
+    auto db_conn    = acquire_db_connection(m_db_provider, "exist token");
 
-    // 直接把token_hash当作key来存到redis中
-    auto redis_conn = m_cache_provider.acquire();
-    if (!redis_conn)
-    {  // 缓存不能用自动降级到数据库
-        LOGW("redis cannot be automatically downgraded to the database");
-        return db_func();
-    }
-
-    std::optional<std::string> res;
+    const std::string key = make_token_cache_key(token_hash, token_type);
+    // cache
     try
     {
-        res = redis_conn->get(token_hash);
-    }
-    catch (const std::exception& e)
-    {
-        LOGW("get refresh_token cache failed:%s", e.what());
-        // throw common::AppException(common::ErrorCode::RedisError, "redis query failed");
-        res = std::nullopt;
-    }
-
-    // 缓存未命中
-    if (!res)
-    {
-        if (db_func())
+        auto cached = redis_conn->get(key);
+        if (cached.has_value())
         {
-            // 缓存回写是 best-effort：写入失败不影响数据库命中结果
-            try
+            // 命中空哨兵，表示数据库中明确不存在
+            if (*cached == kNullSentinel)
             {
-                redis_conn->set(token_hash, token_hash, m_refresh_ttl_s);
-            }
-            catch (const std::exception& e)
-            {
-                LOGW("set refresh_token cache failed:%s", e.what());
+                return false;
             }
             return true;
         }
-        else
-        {
-            return false;
-        }
+    }
+    catch (const sw::redis::Error& e)
+    {
+        LOGW("request_id=%s redis get token failed: token_type=%s error=%s",
+             common::current_request_id().c_str(), token_type.c_str(), e.what());
     }
 
-    return true;
-}
-
-/// @throws common::AppException 数据库不可用
-bool TokenRepository::insert_refresh_token(const TokenRecord& token)
-{
-    auto db_conn = m_db_provider.acquire();
-    if (!db_conn)
-        throw common::AppException(common::ErrorCode::DatabaseError,
-                                   "database connection unavailable");
+    // mysql
+    bool exists = false;
     try
     {
-        db_conn->prepare_statement("INSERT INTO " + m_refresh_token_table +
-                                   " (token_hash,expires_at) VALUES (?,?)");
-        db_conn->set_string(1, token.token_hash);
-        db_conn->set_datetime(2, utils::timestamp_to_string(token.exp_at));
-        int rows = db_conn->execute_update();
-        return rows > 0 ? true : false;
+        db_conn->prepare_statement("SELECT 1 FROM " + m_token_table +
+                                   " WHERE token_hash = ? AND token_type = ?");
+        db_conn->set_string(1, token_hash);
+        db_conn->set_string(2, token_type);
+        auto res = db_conn->execute_query();
+        if (!res)
+            throw_token_error(common::InternalErrorCode::DatabaseOperationFailed, "exist",
+                              "query failed");
+        exists = res->next();
     }
     catch (const sql::SQLException& e)
     {
-        LOGW("insert refresh_token failed:%s", e.what());
-        throw common::AppException(common::ErrorCode::DatabaseError, "database insert failed");
+        LOGE("request_id=%s find token failed: token_type=%s error=%s",
+             common::current_request_id().c_str(), token_type.c_str(), e.what());
+        throw_token_error(common::InternalErrorCode::DatabaseOperationFailed, "query",
+                          "database query failed");
     }
-}
 
-/// @throws common::AppException 数据库不可用
-bool TokenRepository::find_access_token(const std::string& token_hash)
-{
-    auto redis_conn = m_cache_provider.acquire();
-    if (!redis_conn)
-    {
-        // throw common::AppException(common::ErrorCode::RedisError, "redis connection
-        // unavailable");
-        LOGW("redis connection unavailable");
-        return false;
-    }
-    std::optional<std::string> res;
+    // backfill
     try
     {
-        res = redis_conn->get(token_hash);
+        if (exists)
+        {
+            redis_conn->set(
+                key, kPresentSentinel,
+                token_type == infra::kAccessTokenType ? m_access_ttl_s : m_refresh_ttl_s);
+        }
+        else
+        {
+            redis_conn->set(key, kNullSentinel, m_access_ttl_s);
+        }
     }
-    catch (const std::exception& e)
+    catch (const sw::redis::Error& e)
     {
-        LOGW("get access_token cache failed:%s", e.what());
-        // throw common::AppException(common::ErrorCode::RedisError, "redis query failed");
-        return false;
+        LOGW("request_id=%s redis backfill failed: token_type=%s error=%s",
+             common::current_request_id().c_str(), token_type.c_str(), e.what());
     }
-    return res.has_value();
+    return exists;
 }
 
+//---------------- 写入 ----------------------
+
 /// @throws common::AppException 数据库不可用
-bool TokenRepository::insert_access_token(const TokenRecord& token)
+bool TokenRepository::insert_token(const InsertTokenParams& param)
 {
-    auto redis_conn = m_cache_provider.acquire();
-    if (!redis_conn)
-    {
-        // throw common::AppException(common::ErrorCode::RedisError, "redis connection
-        // unavailable");
-        LOGW("redis connection unavailable");
-        return false;
-    }
+    auto conn = acquire_db_connection(m_db_provider, "revoke token");
     try
     {
-        return redis_conn->set(token.token_hash, token.token_hash, m_access_ttl_s);
+        conn->prepare_statement("INSERT INTO " + m_token_table +
+                                " (token_hash, token_type, expires_at) VALUES (?, ?, ?)");
+        conn->set_string(1, param.token_hash);
+        conn->set_string(2, param.token_type);
+        conn->set_datetime(
+            3, utils::timestamp_to_string(std::chrono::duration_cast<std::chrono::seconds>(
+                                              param.expires_at.time_since_epoch())
+                                              .count()));
+        return conn->execute_update() > 0;
     }
-    catch (const std::exception& e)
+    catch (const sql::SQLException& e)
     {
-        LOGW("set access_token cache failed:%s", e.what());
-        // throw common::AppException(common::ErrorCode::RedisError, "redis write failed");
+        if (e.getErrorCode() == kDuplicateEntry)
+        {
+            LOGW("request_id=%s insert token conflict: token_type=%s error=%s",
+                 common::current_request_id().c_str(), param.token_type.c_str(), e.what());
+            return false;
+        }
+        LOGE("request_id=%s insert token failed: token_type=%s error=%s",
+             common::current_request_id().c_str(), param.token_type.c_str(), e.what());
+        throw_token_error(common::InternalErrorCode::DatabaseOperationFailed, "insert",
+                          "database insert failed");
     }
-    return false;
 }
 
 const std::string& TokenRepository::hash_secret() const noexcept
