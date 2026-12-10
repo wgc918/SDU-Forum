@@ -63,7 +63,7 @@ TokenRepository::TokenRepository(IDbConnectionProvider&    db_provider,
                                  const TokenStoreConfig&   config)
     : m_db_provider(db_provider),
       m_cache_provider(cache_provider),
-      m_token_table(config.refresh_token_table),
+      m_token_table(config.token_table),
       m_hash_secret(config.hash_secret),
       m_refresh_ttl_s(config.refresh_ttl_s),
       m_access_ttl_s(config.access_ttl_s)

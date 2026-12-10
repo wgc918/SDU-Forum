@@ -70,7 +70,7 @@ struct TableNameConfig
 {
     std::string account_table;
     std::string blacklist_table;
-    std::string refresh_token_table;
+    std::string token_table;
     std::string admin_account_table;
 };
 

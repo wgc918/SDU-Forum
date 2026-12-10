@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 #include <string>
 
 #include "repositories/connection_provider.h"
@@ -21,7 +20,7 @@ struct TokenRecord
 
 struct TokenStoreConfig
 {
-    std::string refresh_token_table;
+    std::string token_table;
     std::string hash_secret;
     int         refresh_ttl_s = 0;
     int         access_ttl_s  = 0;

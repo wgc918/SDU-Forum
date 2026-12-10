@@ -28,7 +28,7 @@ AppContext::AppContext(const infra::AppConfig& config)
       m_cache_provider(*m_redis_pool),
       m_token_repo(
           m_db_provider, m_cache_provider,
-          {config.table().refresh_token_table, config.jwt().hash_secret,
+          {config.table().token_table, config.jwt().hash_secret,
            config.jwt().refresh_token_ttl_seconds(), config.jwt().access_token_ttl_seconds()}),
       m_blacklist_repo(m_db_provider, config.table().blacklist_table),
       m_account_repo(m_db_provider, config.table().account_table),
