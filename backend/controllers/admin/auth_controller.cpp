@@ -6,7 +6,9 @@
 #include <json/value.h>
 
 #include <functional>
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "common/api_response.h"
 #include "common/errors.h"
@@ -17,6 +19,32 @@
 
 namespace admin::controller
 {
+namespace
+{
+
+/// 读取 Authorization 头中的 Bearer token；失败抛出未认证异常，由全局异常处理器转换
+std::string require_bearer_token(const drogon::HttpRequestPtr& req, common::ErrorContext context)
+{
+    utils::BearerError bearer_error = utils::BearerError::None;
+    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
+    if (!token)
+        throw common::AppException(common::InternalErrorCode::TokenMissing, std::move(context),
+                                   utils::bearer_error_message(bearer_error));
+    return *token;
+}
+
+/// 读取并校验 JSON 请求体
+std::shared_ptr<Json::Value> require_json_body(const drogon::HttpRequestPtr& req,
+                                               common::ErrorContext          context)
+{
+    auto json = req->getJsonObject();
+    if (json == nullptr)
+        throw common::AppException(common::InternalErrorCode::InvalidJson, std::move(context),
+                                   "request body must be a valid JSON object");
+    return json;
+}
+
+}  // namespace
 
 AdminAuthController::AdminAuthController(admin::service::AdminAuthService& auth_service)
     : m_auth_service(auth_service)
@@ -26,23 +54,19 @@ AdminAuthController::AdminAuthController(admin::service::AdminAuthService& auth_
 void AdminAuthController::login(const drogon::HttpRequestPtr&                         req,
                                 std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::AdminAuth, "login"});
     common::BodyParams param(*json);
 
-    const std::string admin_id =
+    admin::service::dto::LoginRequest request;
+    request.admin_id =
         param.field("admin_id").require_string().not_empty().equal_length(kAdminIdLength).trimmed();
+    request.password = param.field("password")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kPasswordLength)
+                           .trimmed();
 
-    const std::string password = param.field("password")
-                                     .require_string()
-                                     .not_empty()
-                                     .equal_length(kPasswordLength)
-                                     .trimmed();
-
-    auto result = m_auth_service.login(admin_id, password);
+    const admin::service::dto::AuthTokenResponse result = m_auth_service.login(request);
 
     Json::Value data;
     data["admin_id"]          = result.admin_id;
@@ -58,24 +82,18 @@ void AdminAuthController::login(const drogon::HttpRequestPtr&                   
 void AdminAuthController::logout(const drogon::HttpRequestPtr&                         req,
                                  std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    // 头部放access_token 载荷放refresh_token
-    utils::BearerError bearer_error = utils::BearerError::None;
-    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
-    if (!token)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   utils::bearer_error_message(bearer_error));
+    // 头部放 access_token 载荷放 refresh_token
+    const std::string access_token =
+        require_bearer_token(req, {common::ErrorDomain::AdminAuth, "logout"});
 
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::AdminAuth, "logout"});
     common::BodyParams param(*json);
 
-    const std::string refresh_token =
-        param.field("refresh_token").require_string().not_empty().trimmed();
+    admin::service::dto::LogoutRequest request;
+    request.access_token  = access_token;
+    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
 
-    m_auth_service.logout(refresh_token, *token);
+    m_auth_service.logout(request);
     callback(common::no_content_response());
 }
 
@@ -84,31 +102,24 @@ void AdminAuthController::refresh_token(
     std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
     // 头部放 refresh_token 载荷放 access_token(便于将旧的吊销)
-    utils::BearerError bearer_error = utils::BearerError::None;
-    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
-    if (!token)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   utils::bearer_error_message(bearer_error));
+    const std::string refresh_token =
+        require_bearer_token(req, {common::ErrorDomain::AdminAuth, "refresh_token"});
 
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::AdminAuth, "refresh_token"});
     common::BodyParams param(*json);
 
-    bool              refreshing = param.field("refreshing").require_bool().asBool();
-    const std::string access_token =
-        param.field("access_token").require_string().not_empty().trimmed();
+    admin::service::dto::RefreshTokenRequest request;
+    request.refresh_token = refresh_token;
+    request.access_token  = param.field("access_token").require_string().not_empty().trimmed();
 
-    service::AdminLoginResult result =
-        m_auth_service.refresh_token(*token, access_token, refreshing);
+    const admin::service::dto::AuthTokenResponse result = m_auth_service.refresh_token(request);
+
     Json::Value data;
     data["admin_id"]          = result.admin_id;
     data["refresh_token"]     = result.refresh_token;
-    data["refresh_token_exp"] = result.refresh_token_exp;
+    data["refresh_token_exp"] = Json::Int64(result.refresh_token_exp);
     data["access_token"]      = result.access_token;
-    data["access_token_exp"]  = result.access_token_exp;
+    data["access_token_exp"]  = Json::Int64(result.access_token_exp);
     callback(common::data_response(200, data));
 }
 

@@ -6,18 +6,46 @@
 #include <json/value.h>
 
 #include <functional>
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "common/api_response.h"
 #include "common/errors.h"
 #include "common/param_validator.h"
+#include "common/request_context.h"
 #include "constants.h"
-#include "middleware/auth_middleware.h"
 #include "services/auth_service.h"
 #include "utils/utils.h"
 
 namespace controller
 {
+namespace
+{
+
+/// 读取 Authorization 头中的 Bearer token；失败抛出未认证异常，由全局异常处理器转换
+std::string require_bearer_token(const drogon::HttpRequestPtr& req, common::ErrorContext context)
+{
+    utils::BearerError bearer_error = utils::BearerError::None;
+    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
+    if (!token)
+        throw common::AppException(common::InternalErrorCode::TokenMissing, std::move(context),
+                                   utils::bearer_error_message(bearer_error));
+    return *token;
+}
+
+/// 读取并校验 JSON 请求体
+std::shared_ptr<Json::Value> require_json_body(const drogon::HttpRequestPtr& req,
+                                               common::ErrorContext          context)
+{
+    auto json = req->getJsonObject();
+    if (json == nullptr)
+        throw common::AppException(common::InternalErrorCode::InvalidJson, std::move(context),
+                                   "request body must be a valid JSON object");
+    return json;
+}
+
+}  // namespace
 
 AuthController::AuthController(service::AuthService& auth_service) : m_auth_service(auth_service)
 {
@@ -26,23 +54,19 @@ AuthController::AuthController(service::AuthService& auth_service) : m_auth_serv
 void AuthController::login(const drogon::HttpRequestPtr&                         req,
                            std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "login"});
     common::BodyParams param(*json);
 
-    const std::string user_id =
+    service::dto::LoginRequest request;
+    request.user_id =
         param.field("user_id").require_string().not_empty().equal_length(kUserIdLength).trimmed();
+    request.password = param.field("password")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kPasswordLength)
+                           .trimmed();
 
-    const std::string password = param.field("password")
-                                     .require_string()
-                                     .not_empty()
-                                     .equal_length(kPasswordLength)
-                                     .trimmed();
-
-    auto result = m_auth_service.login(user_id, password);
+    const service::dto::AuthTokenResponse result = m_auth_service.login(request);
 
     Json::Value data;
     data["public_id"]         = result.public_id;
@@ -58,48 +82,40 @@ void AuthController::login(const drogon::HttpRequestPtr&                        
 void AuthController::signUp(const drogon::HttpRequestPtr&                         req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "signup"});
     common::BodyParams param(*json);
 
-    const std::string user_id =
+    service::dto::SignUpRequest request;
+    request.user_id =
         param.field("user_id").require_string().not_empty().equal_length(kUserIdLength).trimmed();
+    request.password = param.field("password")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kPasswordLength)
+                           .trimmed();
 
-    const std::string password = param.field("password")
-                                     .require_string()
-                                     .not_empty()
-                                     .equal_length(kPasswordLength)
-                                     .trimmed();
+    const service::dto::SignUpResponse result = m_auth_service.signUp(request);
 
-    const std::string public_id = m_auth_service.signUp(user_id, password);
-    Json::Value       data;
-    data["public_id"] = public_id;
+    Json::Value data;
+    data["public_id"] = result.public_id;
     callback(common::created_response(data));
 }
 
 void AuthController::logout(const drogon::HttpRequestPtr&                         req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    // 头部放access_token 载荷放refresh_token
-    utils::BearerError bearer_error = utils::BearerError::None;
-    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
-    if (!token)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   utils::bearer_error_message(bearer_error));
+    // 头部放 access_token 载荷放 refresh_token
+    const std::string access_token =
+        require_bearer_token(req, {common::ErrorDomain::UserAuth, "logout"});
 
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "logout"});
     common::BodyParams param(*json);
-    const std::string  refresh_token =
-        param.field("refresh_token").require_string().not_empty().trimmed();
 
-    m_auth_service.logout(refresh_token, *token);
+    service::dto::LogoutRequest request;
+    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
+    request.access_token  = access_token;
+
+    m_auth_service.logout(request);
     callback(common::no_content_response());
 }
 
@@ -107,54 +123,44 @@ void AuthController::refresh_token(const drogon::HttpRequestPtr&                
                                    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
     // 头部放 refresh_token 载荷放 access_token(便于将旧的吊销)
-    utils::BearerError bearer_error = utils::BearerError::None;
-    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
-    if (!token)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   utils::bearer_error_message(bearer_error));
+    const std::string refresh_token =
+        require_bearer_token(req, {common::ErrorDomain::UserAuth, "refresh_token"});
 
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "refresh_token"});
     common::BodyParams param(*json);
 
-    bool              refreshing = param.field("refreshing").require_bool().asBool();
-    const std::string access_token =
-        param.field("access_token").require_string().not_empty().trimmed();
+    service::dto::RefreshTokenRequest request;
+    request.id            = common::request_ctx.account_id;
+    request.refresh_token = refresh_token;
+    request.access_token  = param.field("access_token").require_string().not_empty().trimmed();
 
-    service::LoginResult result = m_auth_service.refresh_token(*token, access_token, refreshing);
+    const service::dto::AuthTokenResponse result = m_auth_service.refresh_token(request);
 
     Json::Value data;
     data["public_id"]         = result.public_id;
     data["refresh_token"]     = result.refresh_token;
-    data["refresh_token_exp"] = result.refresh_token_exp;
+    data["refresh_token_exp"] = Json::Int64(result.refresh_token_exp);
     data["access_token"]      = result.access_token;
-    data["access_token_exp"]  = result.access_token_exp;
+    data["access_token_exp"]  = Json::Int64(result.access_token_exp);
     callback(common::data_response(200, data));
 }
 
 void AuthController::logoff(const drogon::HttpRequestPtr&                         req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    // 头部放access_token 载荷放refresh_token
-    utils::BearerError bearer_error = utils::BearerError::None;
-    auto               token = utils::parse_bearer(req->getHeader("authorization"), &bearer_error);
-    if (!token)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   utils::bearer_error_message(bearer_error));
+    // 头部放 access_token 载荷放 refresh_token
+    const std::string access_token =
+        require_bearer_token(req, {common::ErrorDomain::UserAuth, "logoff"});
 
-    auto json = req->getJsonObject();
-    if (json == nullptr)
-        throw common::AppException(common::ErrorCode::InvalidJson,
-                                   "request body must be a valid JSON object");
-
+    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "logoff"});
     common::BodyParams param(*json);
-    const std::string  refresh_token =
-        param.field("refresh_token").require_string().not_empty().trimmed();
 
-    m_auth_service.logoff(middleware::current_public_id(req), refresh_token, *token);
+    service::dto::LogoffRequest request;
+    request.id            = common::request_ctx.account_id;
+    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
+    request.access_token  = access_token;
+
+    m_auth_service.logoff(request);
     callback(common::no_content_response());
 }
 }  // namespace controller
