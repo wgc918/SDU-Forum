@@ -14,12 +14,12 @@ struct SignedToken
 };
 
 // 用户端，管理管理端隔离信息
-constexpr char kUserRole[]        = "sduforum_user";
-constexpr char kAdminRole[]       = "sduforum_admin";
-constexpr char kUserAudience[]    = "sduforum_user_api";
-constexpr char kAdminAudience[]   = "sduforum_admin_api";
-constexpr char kAccessTokenType[] = "access";
-constexpr char kFreshTokenType[]  = "refresh";
+constexpr char kUserRole[]         = "sduforum_user";
+constexpr char kAdminRole[]        = "sduforum_admin";
+constexpr char kUserAudience[]     = "sduforum_user_api";
+constexpr char kAdminAudience[]    = "sduforum_admin_api";
+constexpr char kAccessTokenType[]  = "access";
+constexpr char kRefreshTokenType[] = "refresh";
 
 struct TokenPayload
 {
