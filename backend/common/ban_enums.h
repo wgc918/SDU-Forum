@@ -89,7 +89,9 @@ inline std::string ban_source_to_string(BanSource source)
         case ban::BanSource::Report:
             return "report";
         default:
-            throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban source");
+            throw common::AppException(common::InternalErrorCode::InvalidParam,
+                                       {common::ErrorDomain::Ban, "ban_source_to_string"},
+                                       "invalid ban source");
     }
 }
 
@@ -103,7 +105,9 @@ inline ban::BanSource string_to_ban_source(const std::string& source)
     if (source == "report")
         return ban::BanSource::Report;
 
-    throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban source");
+    throw common::AppException(common::InternalErrorCode::InvalidParam,
+                               {common::ErrorDomain::Ban, "string_to_ban_source"},
+                               "invalid ban source");
 }
 
 /// 封禁状态（对应表 status）
@@ -127,7 +131,9 @@ inline std::string ban_status_to_string(BanStatus status)
         case ban::BanStatus::Revoked:
             return "revoked";
     }
-    throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban status");
+    throw common::AppException(common::InternalErrorCode::InvalidParam,
+                               {common::ErrorDomain::Ban, "ban_status_to_string"},
+                               "invalid ban status");
 }
 
 /// @throws common::AppException 参数非法
@@ -140,7 +146,9 @@ inline ban::BanStatus string_to_ban_status(const std::string& status)
     if (status == "revoked")
         return ban::BanStatus::Revoked;
 
-    throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban status");
+    throw common::AppException(common::InternalErrorCode::InvalidParam,
+                               {common::ErrorDomain::Ban, "string_to_ban_status"},
+                               "invalid ban status");
 }
 
 // ============================================================
@@ -235,7 +243,9 @@ inline std::string ReasonDisplayText(ReasonCode code)
 {
     auto m = FindReasonMeta(code);
     if (!m)
-        throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban reason code");
+        throw common::AppException(common::InternalErrorCode::InvalidParam,
+                                   {common::ErrorDomain::Ban, "reason_display_text"},
+                                   "invalid ban reason code");
     return m->default_text;
 }
 
@@ -244,7 +254,9 @@ inline std::string BanTypeDisplayText(BanType type)
 {
     auto m = FindBanTypeMeta(type);
     if (!m)
-        throw common::AppException(common::ErrorCode::InvalidParam, "invalid ban type");
+        throw common::AppException(common::InternalErrorCode::InvalidParam,
+                                   {common::ErrorDomain::Ban, "ban_type_display_text"},
+                                   "invalid ban type");
     return m->default_text;
 }
 
