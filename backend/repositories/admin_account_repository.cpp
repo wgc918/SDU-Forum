@@ -77,8 +77,7 @@ std::optional<AdminAccountRecord> AdminAccountRepository::find_by_admin_id(
     auto conn = acquire_connection(m_db_provider, "find_by_admin_id");
     try
     {
-        conn->prepare_statement(select_admin_account_sql(m_admin_table) +
-                                " WHERE admin_id = ?");
+        conn->prepare_statement(select_admin_account_sql(m_admin_table) + " WHERE admin_id = ?");
         conn->set_string(1, admin_id);
         auto res = conn->execute_query();
         if (!res)
@@ -110,15 +109,15 @@ std::optional<AdminAccountRecord> AdminAccountRepository::create(
         conn->set_int(4, static_cast<int>(params.credential.iterations));
 
         if (conn->execute_update() == 0)
-            throw_admin_account_error(common::InternalErrorCode::DatabaseOperationFailed,
-                                      "create", "insert affected no rows");
+            throw_admin_account_error(common::InternalErrorCode::DatabaseOperationFailed, "create",
+                                      "insert affected no rows");
 
         conn->prepare_statement(select_admin_account_sql(m_admin_table) + " WHERE admin_id = ?");
         conn->set_string(1, params.admin_id);
         auto res = conn->execute_query();
         if (!res)
-            throw_admin_account_error(common::InternalErrorCode::DatabaseOperationFailed,
-                                      "create", "created admin account row not found");
+            throw_admin_account_error(common::InternalErrorCode::DatabaseOperationFailed, "create",
+                                      "created admin account row not found");
         return read_admin_account(*res);
     }
     catch (const sql::SQLException& e)

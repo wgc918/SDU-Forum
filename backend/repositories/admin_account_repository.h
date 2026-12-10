@@ -23,7 +23,7 @@ struct AdminAccountRecord
 /// 创建管理员账号的输入参数：不包含 id/时间戳等数据库生成字段
 struct CreateAdminAccountParams
 {
-    std::string        admin_id;    // 登录账号，固定 8 位
+    std::string        admin_id;  // 登录账号，固定 8 位
     PasswordCredential credential;
 };
 
