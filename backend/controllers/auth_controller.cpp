@@ -54,7 +54,7 @@ AuthController::AuthController(service::AuthService& auth_service) : m_auth_serv
 void AuthController::login(const drogon::HttpRequestPtr&                         req,
                            std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "login"});
+    auto               json = require_json_body(req, {common::ErrorDomain::UserAuth, "login"});
     common::BodyParams param(*json);
 
     service::dto::LoginRequest request;
@@ -82,7 +82,7 @@ void AuthController::login(const drogon::HttpRequestPtr&                        
 void AuthController::signUp(const drogon::HttpRequestPtr&                         req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "signup"});
+    auto               json = require_json_body(req, {common::ErrorDomain::UserAuth, "signup"});
     common::BodyParams param(*json);
 
     service::dto::SignUpRequest request;
@@ -108,7 +108,7 @@ void AuthController::logout(const drogon::HttpRequestPtr&                       
     const std::string access_token =
         require_bearer_token(req, {common::ErrorDomain::UserAuth, "logout"});
 
-    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "logout"});
+    auto               json = require_json_body(req, {common::ErrorDomain::UserAuth, "logout"});
     common::BodyParams param(*json);
 
     service::dto::LogoutRequest request;
@@ -152,7 +152,7 @@ void AuthController::logoff(const drogon::HttpRequestPtr&                       
     const std::string access_token =
         require_bearer_token(req, {common::ErrorDomain::UserAuth, "logoff"});
 
-    auto json = require_json_body(req, {common::ErrorDomain::UserAuth, "logoff"});
+    auto               json = require_json_body(req, {common::ErrorDomain::UserAuth, "logoff"});
     common::BodyParams param(*json);
 
     service::dto::LogoffRequest request;

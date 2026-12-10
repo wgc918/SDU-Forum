@@ -54,7 +54,7 @@ AdminAuthController::AdminAuthController(admin::service::AdminAuthService& auth_
 void AdminAuthController::login(const drogon::HttpRequestPtr&                         req,
                                 std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
-    auto json = require_json_body(req, {common::ErrorDomain::AdminAuth, "login"});
+    auto               json = require_json_body(req, {common::ErrorDomain::AdminAuth, "login"});
     common::BodyParams param(*json);
 
     admin::service::dto::LoginRequest request;
@@ -86,7 +86,7 @@ void AdminAuthController::logout(const drogon::HttpRequestPtr&                  
     const std::string access_token =
         require_bearer_token(req, {common::ErrorDomain::AdminAuth, "logout"});
 
-    auto json = require_json_body(req, {common::ErrorDomain::AdminAuth, "logout"});
+    auto               json = require_json_body(req, {common::ErrorDomain::AdminAuth, "logout"});
     common::BodyParams param(*json);
 
     admin::service::dto::LogoutRequest request;

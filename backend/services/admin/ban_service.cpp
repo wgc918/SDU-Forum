@@ -27,7 +27,7 @@ std::optional<dto::BanDto> BanService::is_banned(uint64_t account_id, ban::BanTy
     dto.ban_reason = record->reason;
     using namespace std::chrono;
     dto.duration = duration_cast<hours>(dto.exp_at - dto.ban_at).count();
-    
+
     return dto;
 }
 
