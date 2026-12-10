@@ -7,6 +7,7 @@
 #include <string>
 
 #include "app/app_context.h"
+#include "common/request_context.h"
 #include "config/app_config.h"
 #include "log.h"
 
@@ -68,6 +69,16 @@ int main(int argc, char** argv)
         context.init_infrastructure();
         context.register_middlewares();
         context.register_routes();
+
+        /// 在路由和中间件之前注入 request_id，保证登录、注册等未挂中间件的接口也能拿到请求上下文
+        drogon::app().registerPreRoutingAdvice(
+            [](const drogon::HttpRequestPtr& req)
+            {
+                std::string request_id = req->getHeader("X-Request-ID");
+                if (request_id.empty())
+                    request_id = common::make_request_id();
+                common::request_ctx.request_id = request_id;
+            });
 
         drogon::app().registerPostHandlingAdvice(
             [](const drogon::HttpRequestPtr& req, const drogon::HttpResponsePtr& resp)
