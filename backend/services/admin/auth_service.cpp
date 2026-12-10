@@ -1,15 +1,42 @@
-#include "auth_service.h"
+#include "services/admin/auth_service.h"
+
+#include <utility>
 
 #include "auth/token_signer.h"
 #include "common/errors.h"
+#include "common/request_context.h"
+#include "config/app_config.h"
 #include "log.h"
 #include "repositories/admin_account_repository.h"
 #include "repositories/token_repository.h"
 #include "security/password_hasher.h"
+#include "services/services.h"
 #include "utils/utils.h"
 
 namespace admin::service
 {
+namespace
+{
+
+std::string token_hash(const repository::TokenRepository& token_repo, const std::string& token)
+{
+    return utils::hmac_sha256_base64url(token_repo.hash_secret(), token);
+}
+
+/// 双 Token 绑定关系：access 与 refresh 的 sub、sid 必须一致
+bool same_session(const infra::TokenPayload& access, const infra::TokenPayload& refresh)
+{
+    return access.sub == refresh.sub && access.sid == refresh.sid;
+}
+
+[[noreturn]] void throw_auth_error(common::InternalErrorCode code, const char* operation,
+                                   const std::string& message)
+{
+    throw common::AppException(code, {common::ErrorDomain::AdminAuth, operation}, message);
+}
+
+}  // namespace
+
 AdminAuthService::AdminAuthService(repository::AdminAccountRepository& account_repo,
                                    repository::TokenRepository&        token_repo,
                                    const infra::JwtConfig&             jwt_config)
@@ -22,106 +49,126 @@ AdminAuthService::AdminAuthService(repository::AdminAccountRepository& account_r
 {
 }
 
-/// @throws common::AppException
-AdminLoginResult AdminAuthService::login(const std::string& admin_id, const std::string& password)
+dto::AuthTokenResponse AdminAuthService::login(const dto::LoginRequest& request)
 {
-    auto account = m_admin_account_repo.find_admin_account_by_admin_id(admin_id);
-    if (!(account && infra::verify_password(
-                         password, {account->password_hash, account->salt, account->iterations})))
+    auto account = m_admin_account_repo.find_by_admin_id(request.admin_id);
+
+    // 账号不存在与密码错误返回同一结果，避免泄露账号是否存在
+    bool credentials_valid =
+        account.has_value() &&
+        infra::verify_password(
+            request.password,
+            infra::PasswordHash{account->credential.hash, account->credential.salt,
+                                static_cast<int>(account->credential.iterations)});
+    if (!credentials_valid)
     {
-        LOGW("login failed: admin_id=%s", admin_id.c_str());
-        throw common::AppException(common::ErrorCode::InvalidCredentials,
-                                   "admin id or password is incorrect");
+        LOGW("request_id=%s admin login failed: admin_id=%s", common::current_request_id().c_str(),
+             request.admin_id.c_str());
+        throw_auth_error(common::InternalErrorCode::InvalidCredentials, "login",
+                         "admin id or password is incorrect");
     }
 
-    LOGI("login succeeded: admin id=%s", admin_id.c_str());
+    // 登录时生成会话 ID，access 与 refresh 共用；刷新时沿用
+    const std::string sid = infra::make_session_id();
+    auto access = m_access_signer.sign(account->admin_id, infra::kAdminRole, infra::kAdminAudience,
+                                       sid, infra::kAccessTokenType, m_access_ttl_seconds);
+    auto refresh =
+        m_refresh_signer.sign(account->admin_id, infra::kAdminRole, infra::kAdminAudience, sid,
+                              infra::kRefreshTokenType, m_refresh_ttl_seconds);
 
-    infra::SignedToken access =
-        m_access_signer.sign(admin_id, infra::kAdminRole, m_access_ttl_seconds);
-    infra::SignedToken refresh =
-        m_refresh_signer.sign(admin_id, infra::kAdminRole, m_refresh_ttl_seconds);
+    LOGI("request_id=%s admin login succeeded: admin_id=%s", common::current_request_id().c_str(),
+         request.admin_id.c_str());
 
-    AdminLoginResult result;
-    result.admin_id          = admin_id;
-    result.access_token      = access.value;
+    dto::AuthTokenResponse result;
+    result.admin_id          = account->admin_id;
+    result.access_token      = std::move(access.value);
     result.access_token_exp  = access.expires_at;
-    result.refresh_token     = refresh.value;
+    result.refresh_token     = std::move(refresh.value);
     result.refresh_token_exp = refresh.expires_at;
     return result;
 }
 
-/// @throws common::AppException
-void AdminAuthService::logout(const std::string& refresh_token, const std::string access_token)
+void AdminAuthService::logout(const dto::LogoutRequest& request)
 {
-    bool has_token = m_token_repo.find_refresh_token(
-        utils::hmac_sha256_base64url(m_token_repo.hash_secret(), refresh_token));
-    if (has_token)
-        throw common::AppException(common::ErrorCode::Unauthorized, "old refresh token");
-    auto payload = m_refresh_signer.verify(refresh_token);
-    if (!payload)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   "invalid or expired refresh token");
+    auto refresh = m_refresh_signer.parse(request.refresh_token);
+    auto access  = m_access_signer.parse(request.access_token);
 
-    repository::TokenRecord refresh_token_recd;
-    repository::TokenRecord access_token_recd;
-    refresh_token_recd.token_hash =
-        utils::hmac_sha256_base64url(m_token_repo.hash_secret(), refresh_token);
-    refresh_token_recd.exp_at = payload->expires_at;
-    access_token_recd.token_hash =
-        utils::hmac_sha256_base64url(m_token_repo.hash_secret(), access_token);
-    access_token_recd.exp_at =
-        0;  // access_token 不存数据库供审计，仅缓存供吊销判断，缓存ttl默认为原ttl
-
-    if (!m_token_repo.insert_refresh_token(refresh_token_recd) ||
-        !m_token_repo.insert_access_token(access_token_recd))
-        throw common::AppException(common::ErrorCode::DatabaseError, "failed to revoke token");
-}
-
-/// @throws common::AppException
-/// @param refreshing 是否更新refresh_token
-AdminLoginResult AdminAuthService::refresh_token(const std::string& refresh_token,
-                                                 const std::string& access_token, bool refreshing)
-{
-    // 先判断 refresh_token 是否已被吊销(已在中间件判断过了)
-    // auto token = m_token_repo.find_refresh_token(
-    //     utils::hmac_sha256_base64url(m_token_repo.hash_secret(), refresh_token));
-    // if (token)
-    //     throw common::AppException(common::ErrorCode::Unauthorized, "old refresh token");
-
-    // 这里验证其实是为了解析token
-    auto payload = m_refresh_signer.verify(refresh_token);
-    if (!payload)
-        throw common::AppException(common::ErrorCode::Unauthorized,
-                                   "invalid or expired refresh token");
-
-    AdminLoginResult result;
-    if (refreshing)
+    if (refresh.token_type != infra::kRefreshTokenType || refresh.aud != infra::kAdminAudience ||
+        !same_session(access, refresh))
     {
-        infra::SignedToken new_refresh_token =
-            m_refresh_signer.sign(payload->sub, infra::kAdminRole, m_refresh_ttl_seconds);
-        repository::TokenRecord refresh_token_record;
-        refresh_token_record.token_hash =
-            utils::hmac_sha256_base64url(m_token_repo.hash_secret(), refresh_token);
-        refresh_token_record.exp_at = new_refresh_token.expires_at;
-        // 吊销旧token
-        m_token_repo.insert_refresh_token(refresh_token_record);
-
-        result.admin_id          = payload->sub;
-        result.refresh_token     = new_refresh_token.value;
-        result.refresh_token_exp = new_refresh_token.expires_at;
+        LOGW("request_id=%s admin logout failed: access and refresh token binding mismatch",
+             common::current_request_id().c_str());
+        throw_auth_error(common::InternalErrorCode::Unauthorized, "logout",
+                         "token binding mismatch");
     }
 
-    infra::SignedToken new_access_token =
-        m_access_signer.sign(payload->sub, infra::kAdminRole, m_access_ttl_seconds);
-    repository::TokenRecord access_token_record;
-    access_token_record.token_hash =
-        utils::hmac_sha256_base64url(m_token_repo.hash_secret(), access_token);
-    access_token_record.exp_at = new_access_token.expires_at;
-    // 吊销旧token
-    m_token_repo.insert_access_token(access_token_record);
+    repository::InsertTokenParams refresh_param{token_hash(m_token_repo, request.refresh_token),
+                                                infra::kRefreshTokenType,
+                                                ::service::to_timestamp(refresh.expires_at)};
+    repository::InsertTokenParams access_param{token_hash(m_token_repo, request.access_token),
+                                               infra::kAccessTokenType,
+                                               ::service::to_timestamp(access.expires_at)};
 
-    result.access_token     = new_access_token.value;
-    result.access_token_exp = new_access_token.expires_at;
+    if (!m_token_repo.insert_token(refresh_param) || !m_token_repo.insert_token(access_param))
+        throw_auth_error(common::InternalErrorCode::DatabaseOperationFailed, "logout",
+                         "failed to revoke token");
+}
+
+dto::AuthTokenResponse AdminAuthService::refresh_token(const dto::RefreshTokenRequest& request)
+{
+    auto refresh    = m_refresh_signer.parse(request.refresh_token);
+    auto old_access = m_access_signer.parse(request.access_token);
+    if (old_access.token_type != infra::kAccessTokenType ||
+        old_access.aud != infra::kAdminAudience || !same_session(old_access, refresh))
+    {
+        LOGW("request_id=%s admin refresh token failed: access and refresh token binding mismatch",
+             common::current_request_id().c_str());
+        throw_auth_error(common::InternalErrorCode::Unauthorized, "refresh_token",
+                         "token binding mismatch");
+    }
+
+    const std::string old_access_hash = token_hash(m_token_repo, request.access_token);
+    if (m_token_repo.exist_token(old_access_hash, infra::kAccessTokenType))
+    {
+        LOGW("request_id=%s admin refresh token failed: old access token has been revoked",
+             common::current_request_id().c_str());
+        throw_auth_error(common::InternalErrorCode::Unauthorized, "refresh_token",
+                         "old access token");
+    }
+
+    // 原子吊销旧 refresh：唯一键冲突说明已被并发刷新抢占，直接失败且不签发新 Token
+    repository::InsertTokenParams refresh_param{token_hash(m_token_repo, request.refresh_token),
+                                                infra::kRefreshTokenType,
+                                                ::service::to_timestamp(refresh.expires_at)};
+    if (!m_token_repo.insert_token(refresh_param))
+    {
+        LOGW("request_id=%s admin refresh token failed: refresh token has been revoked",
+             common::current_request_id().c_str());
+        throw_auth_error(common::InternalErrorCode::Unauthorized, "refresh_token",
+                         "old refresh token");
+    }
+
+    // 旧 access 未过期时才需要吊销，已过期自然失效
+    if (old_access.expires_at >= ::service::unix_now())
+    {
+        repository::InsertTokenParams access_param{old_access_hash, infra::kAccessTokenType,
+                                                   ::service::to_timestamp(old_access.expires_at)};
+        m_token_repo.insert_token(access_param);
+    }
+
+    // 刷新沿用原会话 ID，保持 access 与 refresh 的绑定关系
+    const std::string sid = refresh.sid;
+    auto new_refresh = m_refresh_signer.sign(refresh.sub, infra::kAdminRole, infra::kAdminAudience,
+                                             sid, infra::kRefreshTokenType, m_refresh_ttl_seconds);
+    auto new_access  = m_access_signer.sign(refresh.sub, infra::kAdminRole, infra::kAdminAudience,
+                                            sid, infra::kAccessTokenType, m_access_ttl_seconds);
+    dto::AuthTokenResponse result;
+    result.admin_id          = refresh.sub;
+    result.refresh_token     = std::move(new_refresh.value);
+    result.refresh_token_exp = new_refresh.expires_at;
+    result.access_token      = std::move(new_access.value);
+    result.access_token_exp  = new_access.expires_at;
     return result;
 }
+
 }  // namespace admin::service
