@@ -293,7 +293,9 @@ private:
 
     [[noreturn]] void fail(const std::string& reason) const
     {
-        throw common::AppException(common::ErrorCode::InvalidParam, m_name + " " + reason);
+        throw common::AppException(common::InternalErrorCode::InvalidParam,
+                                   {common::ErrorDomain::Common, "validate_param"},
+                                   m_name + " " + reason);
     }
 
     bool skip() const
@@ -424,7 +426,9 @@ public:
 private:
     [[noreturn]] void fail(const std::string& reason) const
     {
-        throw common::AppException(common::ErrorCode::InvalidParam, m_name + " " + reason);
+        throw common::AppException(common::InternalErrorCode::InvalidParam,
+                                   {common::ErrorDomain::Common, "validate_param"},
+                                   m_name + " " + reason);
     }
 
     bool skip() const
