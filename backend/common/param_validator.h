@@ -6,6 +6,7 @@
 
 #include <charconv>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -243,40 +244,71 @@ public:
     }
 
     // ---------------- 取值 ----------------
+    // 可选字段不存在时返回 std::nullopt；必填字段缺失已在 require_* 阶段抛错，
+    // 故必填字段取值必定有值
 
-    std::string trimmed() const
+    /// @brief 返回去除首尾空白后的字符串
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<std::string> trimmed() const
     {
+        if (skip())
+            return std::nullopt;
         return utils::trim(m_val);
     }
 
-    const std::string& str() const
+    /// @brief 返回字符串原值
+    /// @return 可选字段不存在时为 std::nullopt
+    /// @note 按值返回，避免链式调用时引用临时对象的成员
+    std::optional<std::string> str() const
     {
+        if (skip())
+            return std::nullopt;
         return m_val;
     }
 
-    int asInt() const
+    /// @brief 返回整数值
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<int> asInt() const
     {
+        if (skip())
+            return std::nullopt;
         return m_int_val;
     }
 
-    uint64_t asUint64() const
+    /// @brief 返回无符号 64 位整数值
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<uint64_t> asUint64() const
     {
+        if (skip())
+            return std::nullopt;
         return m_uint64_val;
     }
 
-    double asDouble() const
+    /// @brief 返回浮点值
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<double> asDouble() const
     {
+        if (skip())
+            return std::nullopt;
         return m_double_val;
     }
 
-    bool asBool() const
+    /// @brief 返回布尔值
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<bool> asBool() const
     {
+        if (skip())
+            return std::nullopt;
         return m_bool_val;
     }
 
-    const Json::Value& arrayValue() const
+    /// @brief 返回数组原始 Json 值
+    /// @return 可选字段不存在时为 nullptr；数组本身不拷贝
+    const Json::Value* arrayValue() const
     {
-        return m_root[m_name];
+        if (skip())
+            return nullptr;
+        return &m_root[m_name];
     }
 
 private:
@@ -357,18 +389,35 @@ public:
         return *this;
     }
 
-    std::string str() const
+    // ---------------- 取值 ----------------
+    // 可选字段不存在时返回 std::nullopt；必填字段缺失已在 require 阶段抛错，
+    // 故必填字段取值必定有值
+
+    /// @brief 返回字符串原值
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<std::string> str() const
     {
+        if (skip())
+            return std::nullopt;
         return m_val;
     }
 
-    std::string trimmed() const
+    /// @brief 返回去除首尾空白后的字符串
+    /// @return 可选字段不存在时为 std::nullopt
+    std::optional<std::string> trimmed() const
     {
+        if (skip())
+            return std::nullopt;
         return utils::trim(m_val);
     }
 
-    bool asBool() const
+    /// @brief 返回布尔值，接受 true/false/1/0
+    /// @return 可选字段不存在时为 std::nullopt；存在但为空串时为 false
+    /// @throw common::AppException 取值无法解析为布尔
+    std::optional<bool> asBool() const
     {
+        if (skip())
+            return std::nullopt;
         const std::string s = utils::trim(m_val);
         if (s.empty())
             return false;
@@ -379,8 +428,13 @@ public:
         fail("must be a boolean");
     }
 
-    int asInt() const
+    /// @brief 返回整数值
+    /// @return 可选字段不存在时为 std::nullopt；存在但为空串时为 0
+    /// @throw common::AppException 取值无法解析为整数
+    std::optional<int> asInt() const
     {
+        if (skip())
+            return std::nullopt;
         const std::string s = utils::trim(m_val);
         if (s.empty())
             return 0;
@@ -391,8 +445,13 @@ public:
         return v;
     }
 
-    uint64_t asUint64() const
+    /// @brief 返回无符号 64 位整数值
+    /// @return 可选字段不存在时为 std::nullopt；存在但为空串时为 0
+    /// @throw common::AppException 取值无法解析为整数
+    std::optional<uint64_t> asUint64() const
     {
+        if (skip())
+            return std::nullopt;
         const std::string s = utils::trim(m_val);
         if (s.empty())
             return 0;
@@ -403,8 +462,13 @@ public:
         return v;
     }
 
-    double asDouble() const
+    /// @brief 返回浮点值
+    /// @return 可选字段不存在时为 std::nullopt；存在但为空串时为 0.0
+    /// @throw common::AppException 取值无法解析为数字
+    std::optional<double> asDouble() const
     {
+        if (skip())
+            return std::nullopt;
         const std::string s = utils::trim(m_val);
         if (s.empty())
             return 0.0;
@@ -485,7 +549,7 @@ public:
     {
     }
 
-    QueryFieldValidator filed(const std::string& name)
+    QueryFieldValidator field(const std::string& name)
     {
         return QueryFieldValidator(m_req, name);
     }
