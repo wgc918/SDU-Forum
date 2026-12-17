@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "app/modules/admin/auth_module.h"
-#include "app/modules/admin/user_module.h"
+#include "app/modules/admin/user_ban_module.h"
 #include "config/app_config.h"
 #include "modules/auth_module.h"
 #include "redis-pool/RedisConnectionPool.h"
@@ -78,7 +78,7 @@ private:
     // 模块：只注入共享依赖的引用
     std::shared_ptr<modules::AuthModule>      m_auth_module;
     std::shared_ptr<modules::AdminAuthModule> m_admin_auth_module;
-    std::shared_ptr<modules::AdminUserModule> m_admin_user_module;
+    std::shared_ptr<modules::UserBanModule>   m_admin_user_ban_module;
 };
 
 }  // namespace app
