@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "app/modules/admin/auth_module.h"
-#include "app/modules/admin/user_module.h"
+#include "app/modules/admin/user_ban_module.h"
 #include "app/modules/auth_module.h"
 #include "config/app_config.h"
 #include "conn-pool/ConnectionPool.h"
@@ -47,7 +47,7 @@ AppContext::AppContext(const infra::AppConfig& config)
                                                           m_ban_service)),
       m_admin_auth_module(
           std::make_shared<modules::AdminAuthModule>(m_config, m_db_provider, m_token_repo)),
-      m_admin_user_module(std::make_shared<modules::AdminUserModule>(m_blacklist_repo))
+      m_admin_user_ban_module(std::make_shared<modules::UserBanModule>(m_blacklist_repo))
 {
 }
 
@@ -91,7 +91,7 @@ void AppContext::register_routes()
 {
     m_auth_module->register_routes(drogon::app());
     m_admin_auth_module->register_routes(drogon::app());
-    m_admin_user_module->register_routes(drogon::app());
+    m_admin_user_ban_module->register_routes(drogon::app());
 
     LOGI("routes registered");
 }

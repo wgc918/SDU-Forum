@@ -8,7 +8,7 @@
 #include <string>
 
 #include "controllers/admin/auth_controller.h"
-#include "controllers/admin/user_controller.h"
+#include "controllers/admin/user_ban_controller.h"
 #include "controllers/auth_controller.h"
 #include "middleware/admin_auth_middleware.h"
 #include "middleware/auth_middleware.h"
@@ -89,8 +89,8 @@ void register_admin_auth_routes(drogon::HttpAppFramework&               app,
          middleware::AdminRoleMiddle::classTypeName()});
 }
 
-void register_admin_user_routes(drogon::HttpAppFramework&               app,
-                                admin::controller::AdminUserController& controller)
+void register_user_ban_routes(drogon::HttpAppFramework&             app,
+                              admin::controller::UserBanController& controller)
 {
     const std::string base_url = "/admin/api/v1/users";
 
