@@ -251,7 +251,7 @@ body：
 | --- | --- | --- | --- |
 | `account_id` | uint64 | 是 | 大于 0 |
 | `page` | int | 是 | 大于 0 |
-| `page_size` | int | 是 | 1–100 |
+| `page_size` | int | 否 | 20–100 |
 
 关键逻辑：
 
@@ -297,10 +297,10 @@ body：
 | 参数 | 类型 | 必填 | 默认 | 约束 |
 | --- | --- | --- | --- | --- |
 | `page` | int | 是 | 无 | 大于0 |
-| `page_size` | int | 否 | 20 | 1–100 |
+| `page_size` | int | 否 | 20 | 20–100 |
 | `reason_code` | int | 条件 | 无 | 已登记的 `ReasonCode` |
 | `ban_type` | int | 条件 | 无 | 0–7 的合法 `BanType` |
-| `status` | string | 条件 | 无 | `active` / `expired` / `revoked` 或 `1` / `2` / `0` |
+| `status` | string | 条件 | 无 | `active` / `expired` / `revoked` |
 | `from` | string | 条件 | 无 | `YYYY-MM-DD HH:MM:SS`，`banned_at` 起始（含） |
 | `to` | string | 条件 | 无 | `YYYY-MM-DD HH:MM:SS`，`banned_at` 结束（含） |
 
