@@ -58,13 +58,18 @@ void AdminAuthController::login(const drogon::HttpRequestPtr&                   
     common::BodyParams param(*json);
 
     admin::service::dto::LoginRequest request;
-    request.admin_id =
-        param.field("admin_id").require_string().not_empty().equal_length(kAdminIdLength).trimmed();
+    request.admin_id = param.field("admin_id")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kAdminIdLength)
+                           .trimmed()
+                           .value();
     request.password = param.field("password")
                            .require_string()
                            .not_empty()
                            .equal_length(kPasswordLength)
-                           .trimmed();
+                           .trimmed()
+                           .value();
 
     const admin::service::dto::AuthTokenResponse result = m_auth_service.login(request);
 
@@ -90,8 +95,9 @@ void AdminAuthController::logout(const drogon::HttpRequestPtr&                  
     common::BodyParams param(*json);
 
     admin::service::dto::LogoutRequest request;
-    request.access_token  = access_token;
-    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
+    request.access_token = access_token;
+    request.refresh_token =
+        param.field("refresh_token").require_string().not_empty().trimmed().value();
 
     m_auth_service.logout(request);
     callback(common::no_content_response());
@@ -110,7 +116,8 @@ void AdminAuthController::refresh_token(
 
     admin::service::dto::RefreshTokenRequest request;
     request.refresh_token = refresh_token;
-    request.access_token  = param.field("access_token").require_string().not_empty().trimmed();
+    request.access_token =
+        param.field("access_token").require_string().not_empty().trimmed().value();
 
     const admin::service::dto::AuthTokenResponse result = m_auth_service.refresh_token(request);
 

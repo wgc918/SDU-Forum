@@ -58,13 +58,18 @@ void AuthController::login(const drogon::HttpRequestPtr&                        
     common::BodyParams param(*json);
 
     service::dto::LoginRequest request;
-    request.user_id =
-        param.field("user_id").require_string().not_empty().equal_length(kUserIdLength).trimmed();
+    request.user_id  = param.field("user_id")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kUserIdLength)
+                           .trimmed()
+                           .value();
     request.password = param.field("password")
                            .require_string()
                            .not_empty()
                            .equal_length(kPasswordLength)
-                           .trimmed();
+                           .trimmed()
+                           .value();
 
     const service::dto::AuthTokenResponse result = m_auth_service.login(request);
 
@@ -86,13 +91,18 @@ void AuthController::signUp(const drogon::HttpRequestPtr&                       
     common::BodyParams param(*json);
 
     service::dto::SignUpRequest request;
-    request.user_id =
-        param.field("user_id").require_string().not_empty().equal_length(kUserIdLength).trimmed();
+    request.user_id  = param.field("user_id")
+                           .require_string()
+                           .not_empty()
+                           .equal_length(kUserIdLength)
+                           .trimmed()
+                           .value();
     request.password = param.field("password")
                            .require_string()
                            .not_empty()
                            .equal_length(kPasswordLength)
-                           .trimmed();
+                           .trimmed()
+                           .value();
 
     const service::dto::SignUpResponse result = m_auth_service.signUp(request);
 
@@ -112,8 +122,9 @@ void AuthController::logout(const drogon::HttpRequestPtr&                       
     common::BodyParams param(*json);
 
     service::dto::LogoutRequest request;
-    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
-    request.access_token  = access_token;
+    request.refresh_token =
+        param.field("refresh_token").require_string().not_empty().trimmed().value();
+    request.access_token = access_token;
 
     m_auth_service.logout(request);
     callback(common::no_content_response());
@@ -132,7 +143,8 @@ void AuthController::refresh_token(const drogon::HttpRequestPtr&                
     service::dto::RefreshTokenRequest request;
     request.id            = common::request_ctx.account_id;
     request.refresh_token = refresh_token;
-    request.access_token  = param.field("access_token").require_string().not_empty().trimmed();
+    request.access_token =
+        param.field("access_token").require_string().not_empty().trimmed().value();
 
     const service::dto::AuthTokenResponse result = m_auth_service.refresh_token(request);
 
@@ -156,9 +168,10 @@ void AuthController::logoff(const drogon::HttpRequestPtr&                       
     common::BodyParams param(*json);
 
     service::dto::LogoffRequest request;
-    request.id            = common::request_ctx.account_id;
-    request.refresh_token = param.field("refresh_token").require_string().not_empty().trimmed();
-    request.access_token  = access_token;
+    request.id = common::request_ctx.account_id;
+    request.refresh_token =
+        param.field("refresh_token").require_string().not_empty().trimmed().value();
+    request.access_token = access_token;
 
     m_auth_service.logoff(request);
     callback(common::no_content_response());
